@@ -1,0 +1,20 @@
+{
+  "name": "event-ticket-booking-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "REST API for the Event Ticket Booking System",
+  "type": "module",
+  "engines": {
+    "node": "^24.0.0"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
