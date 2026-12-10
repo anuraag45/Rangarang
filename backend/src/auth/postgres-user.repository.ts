@@ -1,5 +1,5 @@
 import type { ClientBase, Pool } from 'pg';
-import type { NewUser, UserRepository } from './auth.service.js';
+import type { NewUser, PublicUser, UserRepository } from './auth.service.js';
 import { EmailAlreadyRegisteredError } from './email-already-registered.error.js';
 
 const UNIQUE_VIOLATION = '23505';
@@ -9,13 +9,20 @@ const EMAIL_UNIQUE_CONSTRAINT = 'users_email_key';
 export class PostgresUserRepository implements UserRepository {
   constructor(private readonly db: ClientBase | Pool) {}
 
-  async create(user: NewUser): Promise<void> {
+  async create(user: NewUser): Promise<PublicUser> {
     try {
-      await this.db.query(
+      // pg returns bigint columns as strings, so id arrives as a string.
+      const { rows } = await this.db.query<PublicUser>(
         `INSERT INTO users (name, email, password_hash, role)
-         VALUES ($1, $2, $3, $4)`,
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, name, email, role`,
         [user.name, user.email, user.passwordHash, user.role],
       );
+      const [created] = rows;
+      if (!created) {
+        throw new Error('INSERT INTO users returned no row');
+      }
+      return created;
     } catch (error) {
       if (isEmailUniqueViolation(error)) {
         throw new EmailAlreadyRegisteredError();

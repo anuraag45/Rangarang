@@ -1,5 +1,7 @@
 import express, { type Express } from 'express';
-import type { UserRepository } from './auth/auth.service.js';
+import { createAuthRouter } from './auth/auth.routes.js';
+import { AuthService, type UserRepository } from './auth/auth.service.js';
+import { BcryptPasswordHasher } from './auth/bcrypt-password.hasher.js';
 
 export interface AppDependencies {
   users: UserRepository;
@@ -9,5 +11,9 @@ export interface AppDependencies {
 export function createApp(dependencies: AppDependencies): Express {
   const app = express();
   app.use(express.json());
+
+  const authService = new AuthService(dependencies.users, new BcryptPasswordHasher());
+  app.use('/api/auth', createAuthRouter(authService));
+
   return app;
 }

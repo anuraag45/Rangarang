@@ -3,14 +3,16 @@ import {
   AuthService,
   type NewUser,
   type PasswordHasher,
+  type PublicUser,
   type UserRepository,
 } from './auth.service.js';
 
 class RecordingUserRepository implements UserRepository {
   readonly created: NewUser[] = [];
 
-  async create(user: NewUser): Promise<void> {
+  async create(user: NewUser): Promise<PublicUser> {
     this.created.push(user);
+    return { id: String(this.created.length), name: user.name, email: user.email, role: user.role };
   }
 }
 

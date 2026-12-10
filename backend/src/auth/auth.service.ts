@@ -13,8 +13,16 @@ export interface NewUser {
   role: Role;
 }
 
+/** The fields of a user that are safe to send to clients. */
+export interface PublicUser {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+}
+
 export interface UserRepository {
-  create(user: NewUser): Promise<void>;
+  create(user: NewUser): Promise<PublicUser>;
 }
 
 export interface PasswordHasher {
@@ -28,10 +36,10 @@ export class AuthService {
     private readonly hasher: PasswordHasher,
   ) {}
 
-  async register(input: RegistrationInput): Promise<void> {
+  async register(input: RegistrationInput): Promise<PublicUser> {
     const passwordHash = await this.hasher.hash(input.password);
 
-    await this.users.create({
+    return this.users.create({
       name: input.name,
       email: input.email.trim().toLowerCase(),
       passwordHash,
