@@ -29,6 +29,13 @@ export class AuthService {
   ) {}
 
   async register(input: RegistrationInput): Promise<void> {
-    // Not implemented yet: the first test drives this.
+    const passwordHash = await this.hasher.hash(input.password);
+
+    await this.users.create({
+      name: input.name,
+      email: input.email,
+      passwordHash,
+      role: 'user',
+    });
   }
 }
