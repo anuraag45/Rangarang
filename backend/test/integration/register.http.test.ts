@@ -1,45 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
-import pg from 'pg';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { PostgresUserRepository } from '../../src/auth/postgres-user.repository.js';
-
-// Connection settings come from the standard PG* variables in .env.test.
-process.loadEnvFile(fileURLToPath(new URL('../../.env.test', import.meta.url)));
-
-const EXPECTED_DATABASE = 'etb_test';
+import { useTransactionalTestDatabase } from '../support/test-database.js';
 
 describe('POST /api/auth/register', () => {
   // One client shared by the app and the assertions, so every write
   // happens inside the test's transaction and is rolled back afterwards.
-  const client = new pg.Client();
-
-  beforeAll(async () => {
-    await client.connect();
-
-    // Guard: never write to anything except the dedicated test database.
-    const { rows } = await client.query<{ name: string }>('SELECT current_database() AS name');
-    if (rows[0]?.name !== EXPECTED_DATABASE) {
-      throw new Error(
-        `Refusing to run: connected to "${rows[0]?.name}", expected "${EXPECTED_DATABASE}"`,
-      );
-    }
-  });
-
-  beforeEach(async () => {
-    await client.query('BEGIN');
-  });
-
-  afterEach(async () => {
-    await client.query('ROLLBACK');
-  });
-
-  afterAll(async () => {
-    await client.end();
-  });
+  const client = useTransactionalTestDatabase();
 
   it('creates a user and returns only its public fields', async () => {
     const app = createApp({ users: new PostgresUserRepository(client) });
