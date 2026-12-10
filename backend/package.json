@@ -10,11 +10,13 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:migrate:test": "node --env-file=.env.test node_modules/node-pg-migrate/bin/node-pg-migrate.js up --migrations-dir migrations"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
+    "node-pg-migrate": "^9.0.1",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
