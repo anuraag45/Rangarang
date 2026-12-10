@@ -33,7 +33,7 @@ export class AuthService {
 
     await this.users.create({
       name: input.name,
-      email: input.email,
+      email: input.email.trim().toLowerCase(),
       passwordHash,
       role: 'user',
     });
