@@ -118,6 +118,28 @@ describe('POST /api/auth/register', () => {
     expect(await countUsers()).toBe(usersBefore);
   });
 
+  it('ignores a client-supplied role and registers the user with the "user" role', async () => {
+    const app = createApp({ users: new PostgresUserRepository(client) });
+
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({
+        name: 'Asha Rao',
+        email: `asha.${randomUUID()}@example.com`,
+        password: 'correct-horse-battery',
+        role: 'admin',
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.role).toBe('user');
+
+    const { rows } = await client.query<{ role: string }>(
+      'SELECT role FROM users WHERE id = $1',
+      [response.body.id],
+    );
+    expect(rows).toEqual([{ role: 'user' }]);
+  });
+
   async function countUsers(): Promise<number> {
     const { rows } = await client.query<{ count: string }>('SELECT count(*) FROM users');
     return Number(rows[0]?.count);
