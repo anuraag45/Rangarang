@@ -1,0 +1,41 @@
+import { describe, it, expect } from 'vitest';
+import {
+  AuthService,
+  type NewUser,
+  type PasswordHasher,
+  type UserRepository,
+} from './auth.service.js';
+
+class RecordingUserRepository implements UserRepository {
+  readonly created: NewUser[] = [];
+
+  async create(user: NewUser): Promise<void> {
+    this.created.push(user);
+  }
+}
+
+const fakeHasher: PasswordHasher = {
+  hash: async (plainPassword) => `hashed:${plainPassword}`,
+};
+
+describe('AuthService.register', () => {
+  it('saves a new user with the "user" role and the hashed password', async () => {
+    const users = new RecordingUserRepository();
+    const service = new AuthService(users, fakeHasher);
+
+    await service.register({
+      name: 'Asha Rao',
+      email: 'asha@example.com',
+      password: 'correct-horse-battery',
+    });
+
+    expect(users.created).toEqual([
+      {
+        name: 'Asha Rao',
+        email: 'asha@example.com',
+        passwordHash: 'hashed:correct-horse-battery',
+        role: 'user',
+      },
+    ]);
+  });
+});
