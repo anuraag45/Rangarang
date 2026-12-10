@@ -70,4 +70,56 @@ describe('POST /api/auth/register', () => {
     expect(rows[0]?.email).toBe(response.body.email);
     expect(await bcrypt.compare(password, rows[0]?.password_hash ?? '')).toBe(true);
   });
+
+  it('rejects an email that is already registered, ignoring case and surrounding spaces', async () => {
+    const app = createApp({ users: new PostgresUserRepository(client) });
+    const uniquePart = randomUUID();
+
+    const first = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Asha Rao', email: `asha.${uniquePart}@example.com`, password: 'correct-horse-battery' });
+    expect(first.status).toBe(201);
+
+    const second = await request(app)
+      .post('/api/auth/register')
+      .send({
+        name: 'Another Asha',
+        email: `  ASHA.${uniquePart}@Example.COM  `,
+        password: 'another-long-password',
+      });
+
+    expect(second.status).toBe(409);
+    expect(second.body).toEqual({
+      error: { code: 'EMAIL_ALREADY_REGISTERED', message: 'Email is already registered' },
+    });
+  });
+
+  it.each([
+    { field: 'name', change: { name: '   ' }, description: 'a blank name' },
+    { field: 'email', change: { email: 'asha.example.com' }, description: 'a malformed email' },
+    { field: 'password', change: { password: 'short77' }, description: 'a 7-character password' },
+  ])('rejects $description with 400 and saves nothing', async ({ field, change }) => {
+    const app = createApp({ users: new PostgresUserRepository(client) });
+    const validRegistration = {
+      name: 'Asha Rao',
+      email: `asha.${randomUUID()}@example.com`,
+      password: 'correct-horse-battery',
+    };
+    const usersBefore = await countUsers();
+
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ ...validRegistration, ...change });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: { code: 'VALIDATION_FAILED', message: expect.stringContaining(field) },
+    });
+    expect(await countUsers()).toBe(usersBefore);
+  });
+
+  async function countUsers(): Promise<number> {
+    const { rows } = await client.query<{ count: string }>('SELECT count(*) FROM users');
+    return Number(rows[0]?.count);
+  }
 });
