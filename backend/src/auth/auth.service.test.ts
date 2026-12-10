@@ -38,4 +38,17 @@ describe('AuthService.register', () => {
       },
     ]);
   });
+
+  it('saves the email trimmed and lowercased', async () => {
+    const users = new RecordingUserRepository();
+    const service = new AuthService(users, fakeHasher);
+
+    await service.register({
+      name: 'Asha Rao',
+      email: '  Asha@Example.COM  ',
+      password: 'correct-horse-battery',
+    });
+
+    expect(users.created.map((user) => user.email)).toEqual(['asha@example.com']);
+  });
 });
