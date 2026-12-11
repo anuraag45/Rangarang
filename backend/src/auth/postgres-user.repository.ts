@@ -1,8 +1,8 @@
 import type { ClientBase, Pool } from 'pg';
+import { isUniqueViolation } from '../db/postgres.js';
 import type { NewUser, PublicUser, UserCredentials, UserRepository } from './auth.service.js';
 import { EmailAlreadyRegisteredError } from './email-already-registered.error.js';
 
-const UNIQUE_VIOLATION = '23505';
 const EMAIL_UNIQUE_CONSTRAINT = 'users_email_key';
 
 /** Stores users in the PostgreSQL users table. */
@@ -24,7 +24,7 @@ export class PostgresUserRepository implements UserRepository {
       }
       return created;
     } catch (error) {
-      if (isEmailUniqueViolation(error)) {
+      if (isUniqueViolation(error, EMAIL_UNIQUE_CONSTRAINT)) {
         throw new EmailAlreadyRegisteredError();
       }
       throw error;
@@ -40,16 +40,4 @@ export class PostgresUserRepository implements UserRepository {
     );
     return rows[0] ?? null;
   }
-}
-
-/** True only when the unique constraint on users.email rejected the insert. */
-function isEmailUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === UNIQUE_VIOLATION &&
-    'constraint' in error &&
-    error.constraint === EMAIL_UNIQUE_CONSTRAINT
-  );
 }

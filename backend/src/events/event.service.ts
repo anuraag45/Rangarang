@@ -12,6 +12,9 @@ export interface NewEvent extends EventInput {
   capacity: number;
 }
 
+/** The fields an update may change. Seat inventory changes only through dedicated operations. */
+export type EventDetails = Omit<EventInput, 'seatsAvailable'>;
+
 /** The fields of an event that are sent to clients. */
 export interface Event extends EventInput {
   id: string;
@@ -32,6 +35,12 @@ export interface EventRepository {
   create(event: NewEvent): Promise<Event>;
   /** Events that have not started yet, earliest first. */
   findUpcoming(filters: EventFilters): Promise<Event[]>;
+  /** Throws EventNotFoundError or EventCodeAlreadyExistsError. */
+  update(id: string, details: EventDetails): Promise<Event>;
+  /** Throws EventNotFoundError. */
+  delete(id: string): Promise<void>;
+  /** Adds to capacity and seats available together. Throws EventNotFoundError or SeatCapacityExceededError. */
+  addSeats(id: string, seats: number): Promise<Event>;
 }
 
 /** Applies the event rules. Knows nothing about HTTP or PostgreSQL. */
@@ -46,5 +55,18 @@ export class EventService {
   /** Lists upcoming events. Listing passes no filters; search passes the caller's filters. */
   listUpcoming(filters: EventFilters = {}): Promise<Event[]> {
     return this.events.findUpcoming(filters);
+  }
+
+  update(id: string, details: EventDetails): Promise<Event> {
+    return this.events.update(id, details);
+  }
+
+  delete(id: string): Promise<void> {
+    return this.events.delete(id);
+  }
+
+  /** Booked seats (capacity minus seats available) stay the same. */
+  addSeats(id: string, seats: number): Promise<Event> {
+    return this.events.addSeats(id, seats);
   }
 }

@@ -1,12 +1,12 @@
-import { Router, type RequestHandler } from 'express';
+import { Router, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import { requireRole } from '../auth/auth.middleware.js';
+import { INT4_MAX, INT8_MAX } from '../db/postgres.js';
 import { errorBody, validationFailedBody } from '../http/error-body.js';
 import { EventCodeAlreadyExistsError } from './event-code-already-exists.error.js';
+import { EventNotFoundError } from './event-not-found.error.js';
 import type { EventService } from './event.service.js';
-
-/** Largest value a PostgreSQL integer column can hold. */
-const INT4_MAX = 2_147_483_647;
+import { SeatCapacityExceededError } from './seat-capacity-exceeded.error.js';
 
 function requiredText(field: string) {
   return z
@@ -15,10 +15,12 @@ function requiredText(field: string) {
     .min(1, { error: `${field} must not be blank` });
 }
 
-function wholeNumber(field: string, unit: string) {
+function wholeNumber(field: string, unit: string, minimum = 0) {
   return z
     .int({ error: `${field} must be a whole number of ${unit}` })
-    .min(0, { error: `${field} must not be negative` })
+    .min(minimum, {
+      error: minimum === 0 ? `${field} must not be negative` : `${field} must be at least ${minimum}`,
+    })
     .max(INT4_MAX, { error: `${field} is too large` });
 }
 
@@ -40,6 +42,39 @@ const eventSchema = z.object(
   },
   { error: 'request body must be a JSON object' },
 );
+
+/** An update replaces the descriptive fields; seat fields are stripped like any unknown field. */
+const eventDetailsSchema = eventSchema.omit({ seatsAvailable: true });
+
+const addSeatsSchema = z.object(
+  { seats: wholeNumber('seats', 'seats', 1) },
+  { error: 'request body must be a JSON object' },
+);
+
+/**
+ * Event ids are positive bigints. The check stays on the text and BigInt, so large ids
+ * are never rounded. Anything else cannot name an event, so it is reported as not found.
+ */
+function eventIdFrom(value: string): string {
+  if (!/^[1-9]\d{0,18}$/.test(value) || BigInt(value) > INT8_MAX) {
+    throw new EventNotFoundError();
+  }
+  return value;
+}
+
+/** Sends the response for a known event error. Returns false for anything else. */
+function sendEventError(res: Response, error: unknown): boolean {
+  if (error instanceof EventNotFoundError) {
+    res.status(404).json(errorBody('EVENT_NOT_FOUND', error.message));
+  } else if (error instanceof EventCodeAlreadyExistsError) {
+    res.status(409).json(errorBody('EVENT_CODE_ALREADY_EXISTS', error.message));
+  } else if (error instanceof SeatCapacityExceededError) {
+    res.status(409).json(errorBody('SEAT_CAPACITY_EXCEEDED', error.message));
+  } else {
+    return false;
+  }
+  return true;
+}
 
 function optionalSearchText(field: string) {
   return z
@@ -116,14 +151,46 @@ export function createEventsRouter(eventService: EventService, authenticate: Req
     }
 
     try {
-      const event = await eventService.create(parsed.data);
-      res.status(201).json(event);
+      res.status(201).json(await eventService.create(parsed.data));
     } catch (error) {
-      if (error instanceof EventCodeAlreadyExistsError) {
-        res.status(409).json(errorBody('EVENT_CODE_ALREADY_EXISTS', error.message));
+      if (!sendEventError(res, error)) throw error;
+    }
+  });
+
+  router.put('/:id', authenticate, requireRole('admin'), async (req, res) => {
+    try {
+      const id = eventIdFrom(req.params.id);
+      const parsed = eventDetailsSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json(validationFailedBody(parsed.error));
         return;
       }
-      throw error;
+      res.status(200).json(await eventService.update(id, parsed.data));
+    } catch (error) {
+      if (!sendEventError(res, error)) throw error;
+    }
+  });
+
+  router.delete('/:id', authenticate, requireRole('admin'), async (req, res) => {
+    try {
+      await eventService.delete(eventIdFrom(req.params.id));
+      res.status(204).end();
+    } catch (error) {
+      if (!sendEventError(res, error)) throw error;
+    }
+  });
+
+  router.post('/:id/add-seats', authenticate, requireRole('admin'), async (req, res) => {
+    try {
+      const id = eventIdFrom(req.params.id);
+      const parsed = addSeatsSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json(validationFailedBody(parsed.error));
+        return;
+      }
+      res.status(200).json(await eventService.addSeats(id, parsed.data.seats));
+    } catch (error) {
+      if (!sendEventError(res, error)) throw error;
     }
   });
 

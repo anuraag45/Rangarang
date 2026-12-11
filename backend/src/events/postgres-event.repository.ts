@@ -1,6 +1,17 @@
 import type { ClientBase, Pool } from 'pg';
+import { INT4_MAX, isUniqueViolation } from '../db/postgres.js';
 import { EventCodeAlreadyExistsError } from './event-code-already-exists.error.js';
-import type { Event, EventFilters, EventRepository, NewEvent } from './event.service.js';
+import { EventNotFoundError } from './event-not-found.error.js';
+import type {
+  Event,
+  EventDetails,
+  EventFilters,
+  EventRepository,
+  NewEvent,
+} from './event.service.js';
+import { SeatCapacityExceededError } from './seat-capacity-exceeded.error.js';
+
+const EVENT_CODE_CONSTRAINT = 'events_code_key';
 
 /** The public event fields, named as the API returns them. */
 const EVENT_COLUMNS = `id, code, name, venue, category,
@@ -82,5 +93,70 @@ export class PostgresEventRepository implements EventRepository {
       values,
     );
     return rows;
+  }
+
+  async update(id: string, details: EventDetails): Promise<Event> {
+    // NOT EXISTS skips a duplicate code without raising an error. The unique
+    // constraint still decides races, which surface as a 23505 below.
+    let rows: Event[];
+    try {
+      ({ rows } = await this.db.query<Event>(
+        `UPDATE events
+         SET code = $2, name = $3, venue = $4, category = $5,
+             starts_at = $6, ticket_price_paise = $7
+         WHERE id = $1
+           AND NOT EXISTS (SELECT 1 FROM events other WHERE other.code = $2 AND other.id <> $1)
+         RETURNING ${EVENT_COLUMNS}`,
+        [
+          id,
+          details.code,
+          details.name,
+          details.venue,
+          details.category,
+          details.startsAt,
+          details.ticketPricePaise,
+        ],
+      ));
+    } catch (error) {
+      if (isUniqueViolation(error, EVENT_CODE_CONSTRAINT)) {
+        throw new EventCodeAlreadyExistsError();
+      }
+      throw error;
+    }
+    const [updated] = rows;
+    if (updated) {
+      return updated;
+    }
+    throw (await this.exists(id)) ? new EventCodeAlreadyExistsError() : new EventNotFoundError();
+  }
+
+  async delete(id: string): Promise<void> {
+    const { rowCount } = await this.db.query('DELETE FROM events WHERE id = $1 RETURNING id', [id]);
+    if (rowCount === 0) {
+      throw new EventNotFoundError();
+    }
+  }
+
+  async addSeats(id: string, seats: number): Promise<Event> {
+    // One statement: the row lock and the WHERE re-check make concurrent additions safe,
+    // and the capacity guard stops integer overflow before it can raise an error.
+    const { rows } = await this.db.query<Event>(
+      `UPDATE events
+       SET capacity = capacity + $2, seats_available = seats_available + $2
+       WHERE id = $1 AND capacity <= ${INT4_MAX} - $2::integer
+       RETURNING ${EVENT_COLUMNS}`,
+      [id, seats],
+    );
+    const [updated] = rows;
+    if (updated) {
+      return updated;
+    }
+    throw (await this.exists(id)) ? new SeatCapacityExceededError() : new EventNotFoundError();
+  }
+
+  /** Used after a conditional update matched no row, to tell why. */
+  private async exists(id: string): Promise<boolean> {
+    const { rowCount } = await this.db.query('SELECT 1 FROM events WHERE id = $1', [id]);
+    return rowCount !== 0;
   }
 }
