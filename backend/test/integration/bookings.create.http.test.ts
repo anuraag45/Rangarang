@@ -260,6 +260,23 @@ describe('POST /api/events/:id/book', () => {
     });
   });
 
+  describe('failures inside the booking transaction', () => {
+    it('rolls back the seat decrement and keeps the outer transaction usable', async () => {
+      const { app, user, authorization } = await asUser();
+      const event = await insertBookableEvent();
+      const before = await readInventory(client, event.id);
+      // The token stays valid, but the user row is gone, so the INSERT fails its foreign key.
+      await client.query('DELETE FROM users WHERE id = $1', [user.id]);
+
+      const response = await book(app, event.id, { tickets: 2 }, authorization);
+
+      expect(response.status).toBe(500);
+      // These queries run on the test's own transaction, so they also prove it was not aborted.
+      expect(await countBookings('event_id', event.id)).toBe(0);
+      expect(await readInventory(client, event.id)).toEqual(before);
+    });
+  });
+
   describe('events with bookings', () => {
     it('refuses to delete a booked event with 409 and keeps the event and booking', async () => {
       const { app, authorization } = await asUser();

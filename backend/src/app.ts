@@ -4,12 +4,15 @@ import { createAuthRouter } from './auth/auth.routes.js';
 import { AuthService, type UserRepository } from './auth/auth.service.js';
 import { BcryptPasswordHasher } from './auth/bcrypt-password.hasher.js';
 import { JwtTokenIssuer } from './auth/jwt-token.issuer.js';
+import { BookingService, type BookingRepository } from './bookings/booking.service.js';
+import { createBookingsRouter } from './bookings/bookings.routes.js';
 import { EventService, type EventRepository } from './events/event.service.js';
 import { createEventsRouter } from './events/events.routes.js';
 
 export interface AppDependencies {
   users: UserRepository;
   events: EventRepository;
+  bookings: BookingRepository;
   /** Secret used to sign access tokens (HS256). Never log it. */
   jwtSecret: string;
 }
@@ -28,6 +31,7 @@ export function createApp(dependencies: AppDependencies): Express {
 
   const authenticate = createAuthenticate(dependencies.jwtSecret);
   app.use('/api/events', createEventsRouter(new EventService(dependencies.events), authenticate));
+  app.use('/api', createBookingsRouter(new BookingService(dependencies.bookings), authenticate));
 
   return app;
 }

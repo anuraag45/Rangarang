@@ -1,6 +1,7 @@
 import type { ClientBase, Pool } from 'pg';
-import { INT4_MAX, isUniqueViolation } from '../db/postgres.js';
+import { INT4_MAX, isForeignKeyViolation, isUniqueViolation } from '../db/postgres.js';
 import { EventCodeAlreadyExistsError } from './event-code-already-exists.error.js';
+import { EventHasBookingsError } from './event-has-bookings.error.js';
 import { EventNotFoundError } from './event-not-found.error.js';
 import type {
   Event,
@@ -12,6 +13,7 @@ import type {
 import { SeatCapacityExceededError } from './seat-capacity-exceeded.error.js';
 
 const EVENT_CODE_CONSTRAINT = 'events_code_key';
+const BOOKING_EVENT_FOREIGN_KEY = 'bookings_event_id_fkey';
 
 /** The public event fields, named as the API returns them. */
 const EVENT_COLUMNS = `id, code, name, venue, category,
@@ -131,9 +133,24 @@ export class PostgresEventRepository implements EventRepository {
   }
 
   async delete(id: string): Promise<void> {
-    const { rowCount } = await this.db.query('DELETE FROM events WHERE id = $1 RETURNING id', [id]);
+    // NOT EXISTS skips a booked event without raising an error. A booking committed
+    // while this statement waits is still caught by the foreign key, below.
+    let rowCount: number | null;
+    try {
+      ({ rowCount } = await this.db.query(
+        `DELETE FROM events
+         WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM bookings WHERE event_id = $1)
+         RETURNING id`,
+        [id],
+      ));
+    } catch (error) {
+      if (isForeignKeyViolation(error, BOOKING_EVENT_FOREIGN_KEY)) {
+        throw new EventHasBookingsError();
+      }
+      throw error;
+    }
     if (rowCount === 0) {
-      throw new EventNotFoundError();
+      throw (await this.exists(id)) ? new EventHasBookingsError() : new EventNotFoundError();
     }
   }
 

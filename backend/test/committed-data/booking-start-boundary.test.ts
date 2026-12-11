@@ -3,7 +3,7 @@ import type pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildTestApp } from '../support/test-app.js';
-import { connectToTestDatabase } from '../support/test-database.js';
+import { connectToTestDatabase, createTestPool } from '../support/test-database.js';
 import { newUserSession } from '../support/test-sessions.js';
 
 /**
@@ -12,7 +12,7 @@ import { newUserSession } from '../support/test-sessions.js';
  * script) and delete everything they create.
  */
 describe('booking at the event start boundary', () => {
-  let appDb: pg.Client;
+  let appDb: pg.Pool;
   let locker: pg.Client;
   let observer: pg.Client;
   let pendingBooking: Promise<unknown> | undefined;
@@ -20,7 +20,7 @@ describe('booking at the event start boundary', () => {
 
   beforeAll(async () => {
     [appDb, locker, observer] = await Promise.all([
-      connectToTestDatabase(),
+      createTestPool(),
       connectToTestDatabase(),
       connectToTestDatabase(),
     ]);

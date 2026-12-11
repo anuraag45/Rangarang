@@ -1,9 +1,12 @@
 import { Router, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import { requireRole } from '../auth/auth.middleware.js';
-import { INT4_MAX, INT8_MAX } from '../db/postgres.js';
+import { INT4_MAX } from '../db/postgres.js';
 import { errorBody, validationFailedBody } from '../http/error-body.js';
+import { wholeNumber } from '../http/validation.js';
 import { EventCodeAlreadyExistsError } from './event-code-already-exists.error.js';
+import { EventHasBookingsError } from './event-has-bookings.error.js';
+import { eventIdFrom } from './event-id.js';
 import { EventNotFoundError } from './event-not-found.error.js';
 import type { EventService } from './event.service.js';
 import { SeatCapacityExceededError } from './seat-capacity-exceeded.error.js';
@@ -15,14 +18,6 @@ function requiredText(field: string) {
     .min(1, { error: `${field} must not be blank` });
 }
 
-function wholeNumber(field: string, unit: string, minimum = 0) {
-  return z
-    .int({ error: `${field} must be a whole number of ${unit}` })
-    .min(minimum, {
-      error: minimum === 0 ? `${field} must not be negative` : `${field} must be at least ${minimum}`,
-    })
-    .max(INT4_MAX, { error: `${field} is too large` });
-}
 
 /** Shape of a valid event. Unknown fields are stripped; zero price and zero seats are allowed. */
 const eventSchema = z.object(
@@ -51,16 +46,6 @@ const addSeatsSchema = z.object(
   { error: 'request body must be a JSON object' },
 );
 
-/**
- * Event ids are positive bigints. The check stays on the text and BigInt, so large ids
- * are never rounded. Anything else cannot name an event, so it is reported as not found.
- */
-function eventIdFrom(value: string): string {
-  if (!/^[1-9]\d{0,18}$/.test(value) || BigInt(value) > INT8_MAX) {
-    throw new EventNotFoundError();
-  }
-  return value;
-}
 
 /** Sends the response for a known event error. Returns false for anything else. */
 function sendEventError(res: Response, error: unknown): boolean {
@@ -70,6 +55,8 @@ function sendEventError(res: Response, error: unknown): boolean {
     res.status(409).json(errorBody('EVENT_CODE_ALREADY_EXISTS', error.message));
   } else if (error instanceof SeatCapacityExceededError) {
     res.status(409).json(errorBody('SEAT_CAPACITY_EXCEEDED', error.message));
+  } else if (error instanceof EventHasBookingsError) {
+    res.status(409).json(errorBody('EVENT_HAS_BOOKINGS', error.message));
   } else {
     return false;
   }

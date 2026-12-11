@@ -37,7 +37,7 @@ export interface EventRepository {
   findUpcoming(filters: EventFilters): Promise<Event[]>;
   /** Throws EventNotFoundError or EventCodeAlreadyExistsError. */
   update(id: string, details: EventDetails): Promise<Event>;
-  /** Throws EventNotFoundError. */
+  /** Throws EventNotFoundError or EventHasBookingsError. */
   delete(id: string): Promise<void>;
   /** Adds to capacity and seats available together. Throws EventNotFoundError or SeatCapacityExceededError. */
   addSeats(id: string, seats: number): Promise<Event>;
