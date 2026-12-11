@@ -80,6 +80,23 @@ export function fakeBackend(routes: Record<string, ScriptedReply | ScriptedReply
   };
 }
 
+/** Commits a scripted POST before returning success headers and an unreadable body. */
+export function interruptPostResponseBody(path: string, status: number, commit: () => void) {
+  const fetchFromBackend = globalThis.fetch;
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const response = await fetchFromBackend(input, init);
+    if (String(input) !== path || init?.method !== 'POST' || response.status !== status) return response;
+
+    commit();
+    const body = new ReadableStream({
+      pull(controller) {
+        controller.error(new TypeError('Connection lost while reading the response body'));
+      },
+    }, { highWaterMark: 0 });
+    return new Response(body, { status: response.status, headers: response.headers });
+  });
+}
+
 /** A promise the test settles itself, to control the order in which responses arrive. */
 export function deferredReply() {
   let resolve!: (reply: FakeReply) => void;

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LOST_RESPONSE, deferredReply, fakeBackend } from './support/fake-backend';
+import { LOST_RESPONSE, deferredReply, fakeBackend, interruptPostResponseBody } from './support/fake-backend';
 import { renderApp } from './support/render-app';
 import { signedInAs } from './support/signed-in';
 
@@ -301,5 +301,65 @@ describe('booking tickets from Upcoming events', () => {
     await user.click(within(dialog).getByRole('link', { name: 'View My Bookings' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'My Bookings' })).toBeInTheDocument();
     expect(await screen.findByRole('article', { name })).toHaveTextContent('Confirmed');
+  });
+
+  it('keeps the booking guard after closing an unreadable 201 response', async () => {
+    const bookingPath = '/api/events/12/book';
+    const { name, venue, startsAt } = indieNight;
+    const other = event({ id: '13', code: 'EVT-JAZZ-01', name: 'Jazz Evening' });
+    const history = deferredReply();
+    const backend = fakeBackend({
+      'GET /api/events': { status: 200, body: [indieNight, other] },
+      [`POST ${bookingPath}`]: { status: 201 },
+      'GET /api/bookings/me': history.promise,
+    });
+    interruptPostResponseBody(bookingPath, 201, () => history.resolve({
+      status: 200,
+      body: [{ ...confirmedBooking(), cancelledAt: null, event: { name, venue, startsAt } }],
+    }));
+
+    const { user } = renderApp('/events');
+    const dialog = await openBooking(user, name);
+    await chooseTickets(user, dialog, '2');
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm booking' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('may have gone through');
+    expect(backend.requestsTo(bookingPath)).toHaveLength(1);
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    const otherDialog = await openBooking(user, other.name);
+    expect(within(otherDialog).getByRole('button', { name: 'Confirm booking' })).toBeEnabled();
+    await user.click(within(otherDialog).getByRole('button', { name: 'Cancel' }));
+
+    const bookAgain = within(card(name)).queryByRole('button', { name: 'Book' });
+    if (bookAgain) await user.click(bookAgain);
+    const reopened = screen.queryByRole('dialog', { name: new RegExp(name) });
+    const confirm = reopened && within(reopened).queryByRole('button', { name: 'Confirm booking' });
+    if (confirm) await user.click(confirm);
+    expect(backend.requestsTo(bookingPath)).toHaveLength(1);
+
+    await user.click(screen.getByRole('link', { name: 'View My Bookings' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'My Bookings' })).toBeInTheDocument();
+    const saved = await screen.findByRole('article', { name });
+    expect(saved).toHaveTextContent('Confirmed');
+    expect(saved).toHaveTextContent('2 tickets');
+    expect(backend.requestsTo(bookingPath)).toHaveLength(1);
+
+    const posts = () => backend.requests.filter(({ method }) => method === 'POST');
+    const navigation = screen.getByRole('navigation', { name: 'Main' });
+    await user.click(within(navigation).getByRole('link', { name: 'Events' }));
+    const affectedCard = await screen.findByRole('article', { name });
+    expect(posts()).toHaveLength(1);
+
+    const guardedBook = within(affectedCard).queryByRole('button', { name: 'Book' });
+    if (guardedBook) await user.click(guardedBook);
+    const guardedDialog = screen.queryByRole('dialog', { name: new RegExp(name) });
+    if (guardedDialog) expectNoConfirmAction(guardedDialog);
+    expect(posts()).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'I checked My Bookings' }));
+    const freshDialog = await openBooking(user, name);
+    expect(within(freshDialog).getByRole('button', { name: 'Confirm booking' })).toBeEnabled();
+    expect(posts()).toHaveLength(1);
   });
 });

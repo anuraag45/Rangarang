@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatDateTime } from '../src/format';
-import { LOST_RESPONSE, deferredReply, fakeBackend } from './support/fake-backend';
+import { LOST_RESPONSE, deferredReply, fakeBackend, interruptPostResponseBody } from './support/fake-backend';
 import { renderApp } from './support/render-app';
 import { signedInAs } from './support/signed-in';
 
@@ -255,6 +255,30 @@ describe('My Bookings', () => {
     await waitFor(() => expect(backend.requestsTo('/api/bookings/me').length).toBe(historyRequestsBefore + 1));
     await waitFor(() => expect(row('Indie Night Live')).toHaveTextContent('Cancelled'));
     expect(backend.requestsTo('/api/bookings/31/cancel')).toHaveLength(1);
+  });
+
+  it('recovers a cancellation after an unreadable 200 response', async () => {
+    const booking = historyItem();
+    const cancelPath = '/api/bookings/31/cancel';
+    const refreshedHistory = deferredReply();
+    const backend = fakeBackend({
+      'GET /api/bookings/me': [{ status: 200, body: [booking] }, refreshedHistory.promise],
+      [`POST ${cancelPath}`]: { status: 200 },
+    });
+    interruptPostResponseBody(cancelPath, 200, () => refreshedHistory.resolve({
+      status: 200,
+      body: [cancelledItem(booking)],
+    }));
+    const { user } = renderApp('/bookings');
+    const dialog = await startCancelling(user, booking.event.name);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel booking' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('It may have gone through');
+    const historyRequestsBefore = backend.requestsTo('/api/bookings/me').length;
+    await user.click(screen.getByRole('button', { name: 'Refresh bookings' }));
+    expect(backend.requestsTo('/api/bookings/me')).toHaveLength(historyRequestsBefore + 1);
+    await waitFor(() => expect(row(booking.event.name)).toHaveTextContent('Cancelled'));
+    expect(backend.requestsTo(cancelPath)).toHaveLength(1);
   });
 
   it('opens from View My Bookings after a successful booking', async () => {
