@@ -2,9 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { jwtVerify } from 'jose';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../src/app.js';
-import { PostgresUserRepository } from '../../src/auth/postgres-user.repository.js';
 import { TEST_JWT_SECRET } from '../support/test-auth.js';
+import { buildTestApp } from '../support/test-app.js';
 import { useTransactionalTestDatabase } from '../support/test-database.js';
 import { insertAdmin } from '../support/test-users.js';
 
@@ -19,7 +18,7 @@ describe('POST /api/auth/login', () => {
   const client = useTransactionalTestDatabase();
 
   function buildApp() {
-    return createApp({ users: new PostgresUserRepository(client), jwtSecret: TEST_JWT_SECRET });
+    return buildTestApp(client);
   }
 
   /** Registers a fresh user through the real endpoint and returns its public fields. */

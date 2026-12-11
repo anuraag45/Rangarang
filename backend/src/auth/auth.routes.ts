@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { errorBody, validationFailedBody } from '../http/error-body.js';
 import type { AuthService } from './auth.service.js';
 import { EmailAlreadyRegisteredError } from './email-already-registered.error.js';
 import { InvalidCredentialsError } from './invalid-credentials.error.js';
@@ -38,13 +39,6 @@ const loginSchema = z.object(
   { error: 'request body must be a JSON object' },
 );
 
-function errorBody(code: string, message: string) {
-  return { error: { code, message } };
-}
-
-function validationFailedBody(error: z.ZodError) {
-  return errorBody('VALIDATION_FAILED', error.issues.map((issue) => issue.message).join('; '));
-}
 
 /** HTTP adapter for authentication: translates requests into AuthService calls. */
 export function createAuthRouter(authService: AuthService): Router {

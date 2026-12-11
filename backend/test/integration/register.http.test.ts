@@ -2,9 +2,7 @@ import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../src/app.js';
-import { PostgresUserRepository } from '../../src/auth/postgres-user.repository.js';
-import { TEST_JWT_SECRET } from '../support/test-auth.js';
+import { buildTestApp } from '../support/test-app.js';
 import { useTransactionalTestDatabase } from '../support/test-database.js';
 
 describe('POST /api/auth/register', () => {
@@ -13,7 +11,7 @@ describe('POST /api/auth/register', () => {
   const client = useTransactionalTestDatabase();
 
   it('creates a user and returns only its public fields', async () => {
-    const app = createApp({ users: new PostgresUserRepository(client), jwtSecret: TEST_JWT_SECRET });
+    const app = buildTestApp(client);
     const uniquePart = randomUUID();
     const password = 'correct-horse-battery';
 
@@ -43,7 +41,7 @@ describe('POST /api/auth/register', () => {
   });
 
   it('rejects an email that is already registered, ignoring case and surrounding spaces', async () => {
-    const app = createApp({ users: new PostgresUserRepository(client), jwtSecret: TEST_JWT_SECRET });
+    const app = buildTestApp(client);
     const uniquePart = randomUUID();
 
     const first = await request(app)
@@ -70,7 +68,7 @@ describe('POST /api/auth/register', () => {
     { field: 'email', change: { email: 'asha.example.com' }, description: 'a malformed email' },
     { field: 'password', change: { password: 'short77' }, description: 'a 7-character password' },
   ])('rejects $description with 400 and saves nothing', async ({ field, change }) => {
-    const app = createApp({ users: new PostgresUserRepository(client), jwtSecret: TEST_JWT_SECRET });
+    const app = buildTestApp(client);
     const validRegistration = {
       name: 'Asha Rao',
       email: `asha.${randomUUID()}@example.com`,
@@ -90,7 +88,7 @@ describe('POST /api/auth/register', () => {
   });
 
   it('ignores a client-supplied role and registers the user with the "user" role', async () => {
-    const app = createApp({ users: new PostgresUserRepository(client), jwtSecret: TEST_JWT_SECRET });
+    const app = buildTestApp(client);
 
     const response = await request(app)
       .post('/api/auth/register')

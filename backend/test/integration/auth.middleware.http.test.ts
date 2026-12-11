@@ -3,10 +3,9 @@ import express, { type RequestHandler } from 'express';
 import { SignJWT } from 'jose';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../src/app.js';
 import { createAuthenticate, requireRole } from '../../src/auth/auth.middleware.js';
-import { PostgresUserRepository } from '../../src/auth/postgres-user.repository.js';
 import { TEST_JWT_SECRET } from '../support/test-auth.js';
+import { buildTestApp } from '../support/test-app.js';
 import { useTransactionalTestDatabase } from '../support/test-database.js';
 import { insertAdmin } from '../support/test-users.js';
 
@@ -57,7 +56,7 @@ describe('authentication and authorization middleware', () => {
   const client = useTransactionalTestDatabase();
 
   function buildAuthApp() {
-    return createApp({ users: new PostgresUserRepository(client), jwtSecret: TEST_JWT_SECRET });
+    return buildTestApp(client);
   }
 
   async function logIn(email: string) {
