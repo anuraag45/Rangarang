@@ -38,6 +38,18 @@ export interface Booking {
   bookedAt: string;
 }
 
+/** An item of GET /api/bookings/me: the stored booking plus the event details needed to show it. */
+export interface BookingHistoryItem extends Booking {
+  /** UTC ISO 8601, or null while confirmed. */
+  cancelledAt: string | null;
+  event: { name: string; venue: string; startsAt: string };
+}
+
+/** The body of POST /api/bookings/:id/cancel: the booking plus cancelledAt, without event details. */
+export interface CancelledBooking extends Booking {
+  cancelledAt: string;
+}
+
 /** The account POST /api/auth/register creates. It carries no token. */
 export interface PublicUser {
   id: string;

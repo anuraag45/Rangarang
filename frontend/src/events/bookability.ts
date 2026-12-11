@@ -17,7 +17,7 @@ const MAX_TIMEOUT_MS = 2_147_483_647;
  * The current time, re-read when the next of these events starts, so an event that
  * starts while the page is open stops being bookable without a reload.
  */
-export function useNowUntilStarts(events: readonly EventSummary[]): number {
+export function useNowUntilStarts(events: ReadonlyArray<{ startsAt: string }>): number {
   const [now, setNow] = useState(() => Date.now());
   const startTimes = events.map((event) => Date.parse(event.startsAt)).join(',');
 

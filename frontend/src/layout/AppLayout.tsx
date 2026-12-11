@@ -22,6 +22,9 @@ export function AppLayout() {
               <NavLink to="/events" className={navClass}>
                 Events
               </NavLink>
+              <NavLink to="/bookings" className={navClass}>
+                My Bookings
+              </NavLink>
               <Button
                 variant="secondary"
                 onClick={() => {

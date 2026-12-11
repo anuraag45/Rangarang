@@ -1,25 +1,52 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref } from 'react';
+import {
+  useLayoutEffect,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from 'react';
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900';
 
 export const linkClass = `rounded-sm font-medium text-slate-900 underline underline-offset-4 ${focusRing}`;
 
+/** The button look, also used for links that act as a primary or secondary action. */
+type ButtonVariant = 'primary' | 'secondary' | 'danger';
+
+const BUTTON_LOOKS: Record<ButtonVariant, string> = {
+  primary: 'bg-slate-900 text-white hover:bg-slate-700 disabled:bg-slate-500',
+  secondary: 'border border-slate-300 bg-white text-slate-900 hover:bg-slate-100 disabled:text-slate-500',
+  danger: 'bg-red-700 text-white hover:bg-red-800 disabled:bg-slate-500',
+};
+
+export function buttonClass(variant: ButtonVariant = 'primary'): string {
+  const look = BUTTON_LOOKS[variant];
+  return `inline-flex min-h-11 items-center justify-center rounded-md px-4 font-medium disabled:cursor-not-allowed ${look} ${focusRing}`;
+}
+
 export function Button({
   variant = 'primary',
   className = '',
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary'; ref?: Ref<HTMLButtonElement> }) {
-  const look =
-    variant === 'primary'
-      ? 'bg-slate-900 text-white hover:bg-slate-700 disabled:bg-slate-500'
-      : 'border border-slate-300 bg-white text-slate-900 hover:bg-slate-100 disabled:text-slate-500';
-  return (
-    <button
-      className={`min-h-11 rounded-md px-4 font-medium disabled:cursor-not-allowed ${look} ${focusRing} ${className}`}
-      {...props}
-    />
-  );
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; ref?: Ref<HTMLButtonElement> }) {
+  return <button className={`${buttonClass(variant)} ${className}`} {...props} />;
+}
+
+/**
+ * Opens a <dialog> as a modal once it mounts, then calls `onOpened` (e.g. to move focus).
+ * jsdom has no showModal, so tests fall back to the `open` attribute.
+ */
+export function useModalDialog(dialogRef: RefObject<HTMLDialogElement | null>, onOpened?: () => void) {
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || dialog.open) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    onOpened?.();
+    // Runs once, when the dialog mounts.
+  }, []);
 }
 
 export function Field({

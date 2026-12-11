@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Link } from 'react-router';
 import { ApiError, isOutcomeUnknown, messageFor } from '../api/client';
 import type { Booking, EventSummary } from '../api/types';
 import { formatDateTime, formatPaise, formatSeatsLeft } from '../format';
 import { useSession } from '../session/session';
-import { Button, ErrorMessage, Field } from '../ui';
+import { Button, ErrorMessage, Field, buttonClass, useModalDialog } from '../ui';
 import { bookabilityOf } from './bookability';
 
 const OUTCOME_UNKNOWN =
@@ -15,7 +16,7 @@ type Phase =
   | { kind: 'refreshing'; notice: string }
   | { kind: 'booked'; booking: Booking }
   /** No further attempt is allowed from this dialog. */
-  | { kind: 'stopped'; notice: string };
+  | { kind: 'stopped'; notice: string; checkBookings?: boolean };
 
 interface BookingDialogProps {
   event: EventSummary;
@@ -50,15 +51,10 @@ export function BookingDialog({ event: initialEvent, now, refreshList, onClose }
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'choosing' });
 
-  // A modal dialog in browsers; jsdom has no showModal, so fall back to `open` there.
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || dialog.open) return;
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
+  useModalDialog(dialogRef, () => {
     ticketsRef.current?.focus();
     ticketsRef.current?.select();
-  }, []);
+  });
 
   useEffect(() => {
     if (phase.kind === 'stopped' || phase.kind === 'booked') closeRef.current?.focus();
@@ -136,7 +132,7 @@ export function BookingDialog({ event: initialEvent, now, refreshList, onClose }
         void refreshList();
       } else if (isOutcomeUnknown(failure)) {
         // Never resend: the first request may have booked the seats.
-        setPhase({ kind: 'stopped', notice: OUTCOME_UNKNOWN });
+        setPhase({ kind: 'stopped', notice: OUTCOME_UNKNOWN, checkBookings: true });
         void refreshList();
       } else if (code === 'VALIDATION_FAILED') {
         setFieldError(messageFor(failure));
@@ -191,9 +187,14 @@ export function BookingDialog({ event: initialEvent, now, refreshList, onClose }
                 {formatPaise(phase.booking.totalPricePaise)}
               </dd>
             </dl>
-            <Button ref={closeRef} onClick={onClose}>
-              Done
-            </Button>
+            <div className="flex flex-wrap justify-end gap-3">
+              <Link to="/bookings" className={buttonClass('secondary')}>
+                View My Bookings
+              </Link>
+              <Button ref={closeRef} onClick={onClose}>
+                Done
+              </Button>
+            </div>
           </div>
         ) : (
           <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -227,9 +228,16 @@ export function BookingDialog({ event: initialEvent, now, refreshList, onClose }
             </fieldset>
             <div className="flex flex-wrap justify-end gap-3">
               {phase.kind === 'stopped' ? (
-                <Button ref={closeRef} type="button" onClick={onClose}>
-                  Close
-                </Button>
+                <>
+                  {phase.checkBookings && (
+                    <Link to="/bookings" className={buttonClass('secondary')}>
+                      View My Bookings
+                    </Link>
+                  )}
+                  <Button ref={closeRef} type="button" onClick={onClose}>
+                    Close
+                  </Button>
+                </>
               ) : (
                 <>
                   <Button type="button" variant="secondary" disabled={busy} onClick={dismiss}>

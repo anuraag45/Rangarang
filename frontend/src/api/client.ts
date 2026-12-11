@@ -1,4 +1,13 @@
-import type { Booking, Credentials, EventSearchQuery, EventSummary, PublicUser, Registration } from './types';
+import type {
+  Booking,
+  BookingHistoryItem,
+  CancelledBooking,
+  Credentials,
+  EventSearchQuery,
+  EventSummary,
+  PublicUser,
+  Registration,
+} from './types';
 
 const GENERIC_MESSAGE = 'Something went wrong. Try again.';
 
@@ -116,6 +125,10 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
         body: { tickets },
         auth: true,
       }),
+    listMyBookings: ({ signal }: RequestOptions = {}) =>
+      request<BookingHistoryItem[]>('GET', '/api/bookings/me', { auth: true, signal }),
+    cancelBooking: (bookingId: string) =>
+      request<CancelledBooking>('POST', `/api/bookings/${encodeURIComponent(bookingId)}/cancel`, { auth: true }),
   };
 }
 
