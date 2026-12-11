@@ -5,6 +5,8 @@ import { BcryptPasswordHasher } from './auth/bcrypt-password.hasher.js';
 
 export interface AppDependencies {
   users: UserRepository;
+  /** Secret used to sign access tokens (HS256). Never log it. */
+  jwtSecret: string;
 }
 
 /** Builds the Express app from its dependencies, so tests can supply their own. */
