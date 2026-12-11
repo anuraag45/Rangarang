@@ -16,8 +16,11 @@ export interface RecordedRequest {
   body: unknown;
 }
 
+/** The request was sent but no response came back, as when the connection drops. */
+export const LOST_RESPONSE = { lostResponse: true } as const;
+
 /** A reply, or a promise of one, so a test can decide when (and in what order) responses arrive. */
-export type ScriptedReply = FakeReply | Promise<FakeReply>;
+export type ScriptedReply = FakeReply | typeof LOST_RESPONSE | Promise<FakeReply | typeof LOST_RESPONSE>;
 
 /**
  * Replaces fetch with a scripted backend.
@@ -60,6 +63,10 @@ export function fakeBackend(routes: Record<string, ScriptedReply | ScriptedReply
       signal?.addEventListener('abort', fail, { once: true });
     });
     const reply = await Promise.race([scripted, aborted]);
+    if ('lostResponse' in reply) {
+      // What the browser's fetch does when no response arrives.
+      throw new TypeError('Failed to fetch');
+    }
     return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
       status: reply.status,
       headers: { 'Content-Type': 'application/json' },
