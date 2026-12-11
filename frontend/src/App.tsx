@@ -1,15 +1,36 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { Link, Navigate, Outlet, Route, Routes } from 'react-router';
+import { AdminEventsPage } from './admin/AdminEventsPage';
+import { CreateEventPage, EditEventPage } from './admin/EventFormPages';
 import { LoginPage } from './auth/LoginPage';
 import { RegisterPage } from './auth/RegisterPage';
 import { BookingsPage } from './bookings/BookingsPage';
 import { EventsPage } from './events/EventsPage';
 import { AppLayout } from './layout/AppLayout';
 import { SessionProvider, useSession } from './session/session';
+import { buttonClass } from './ui';
 
 /** Signed-out visitors go to sign-in. */
 function RequireSession() {
   const { signedIn } = useSession();
   return signedIn ? <Outlet /> : <Navigate to="/login" replace />;
+}
+
+/**
+ * Only admins see the management screens. This guard runs before they mount, so a
+ * regular user's browser sends no admin request; the server still enforces the role.
+ */
+function RequireAdmin() {
+  const { role } = useSession();
+  if (role === 'admin') return <Outlet />;
+  return (
+    <section className="flex flex-col items-start gap-4">
+      <h1 className="text-2xl font-semibold text-slate-900">Access denied</h1>
+      <p className="text-slate-700">You don&apos;t have access to this page.</p>
+      <Link to="/events" className={buttonClass('secondary')}>
+        Back to events
+      </Link>
+    </section>
+  );
 }
 
 export function App() {
@@ -22,6 +43,11 @@ export function App() {
           <Route element={<RequireSession />}>
             <Route path="/events" element={<EventsPage />} />
             <Route path="/bookings" element={<BookingsPage />} />
+            <Route path="/admin" element={<RequireAdmin />}>
+              <Route path="events" element={<AdminEventsPage />} />
+              <Route path="events/new" element={<CreateEventPage />} />
+              <Route path="events/:id/edit" element={<EditEventPage />} />
+            </Route>
           </Route>
           <Route path="*" element={<Navigate to="/events" replace />} />
         </Route>

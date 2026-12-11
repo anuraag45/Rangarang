@@ -16,6 +16,22 @@ export function formatDateTime(iso: string): string {
   return zone ? `${dateTime.format(date)} ${zone}` : dateTime.format(date);
 }
 
+/** Largest value the API accepts for a price or seat count, the PostgreSQL integer limit. */
+export const MAX_DB_INTEGER = 2_147_483_647;
+
+/** Rupee text such as "1499.99" as exact whole paise (149999n), or null if it isn't an amount. */
+export function paiseFromRupees(text: string): bigint | null {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text.trim());
+  if (!match) return null;
+  return BigInt(match[1]!) * 100n + BigInt((match[2] ?? '').padEnd(2, '0'));
+}
+
+/** Whole paise as plain rupee text for a form field, e.g. 149900 -> "1499.00". */
+export function rupeesText(paise: number): string {
+  const amount = BigInt(paise);
+  return `${amount / 100n}.${(amount % 100n).toString().padStart(2, '0')}`;
+}
+
 export function formatSeatsLeft(seats: number): string {
   if (seats === 0) return 'Sold out';
   return seats === 1 ? '1 seat left' : `${seats} seats left`;

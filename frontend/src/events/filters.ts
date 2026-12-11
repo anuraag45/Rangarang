@@ -1,7 +1,8 @@
 import type { EventSearchQuery } from '../api/types';
+import { MAX_DB_INTEGER, paiseFromRupees } from '../format';
 
 /** Largest value the API accepts for a price, the PostgreSQL integer limit. */
-const MAX_PAISE = 2_147_483_647n;
+const MAX_PAISE = BigInt(MAX_DB_INTEGER);
 
 export const FILTER_FIELDS = ['name', 'venue', 'category', 'from', 'to', 'minPrice', 'maxPrice'] as const;
 export type FilterField = (typeof FILTER_FIELDS)[number];
@@ -47,12 +48,7 @@ export function urlFromFilters(values: FilterValues): URLSearchParams {
   return params;
 }
 
-/** Rupee text such as "1499.99" as exact whole paise ("149999"), or null if it isn't an amount. */
-function paiseFrom(rupees: string): bigint | null {
-  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(rupees);
-  if (!match) return null;
-  return BigInt(match[1]!) * 100n + BigInt((match[2] ?? '').padEnd(2, '0'));
-}
+
 
 /** A YYYY-MM-DD calendar date as a local Date at the given time, or null if no such date exists. */
 function localDate(text: string, hours: number, minutes: number, seconds: number, ms: number): Date | null {
@@ -100,7 +96,7 @@ export function toSearchQuery(values: FilterValues): { query: EventSearchQuery; 
     ['maxPrice', 'Max price', 'maxPricePaise'],
   ] as const) {
     if (!trimmed[field]) continue;
-    const paise = paiseFrom(trimmed[field]);
+    const paise = paiseFromRupees(trimmed[field]);
     if (paise === null) {
       errors[field] = `${name} must be an amount in rupees, such as 499 or 1499.50.`;
     } else if (paise > MAX_PAISE) {

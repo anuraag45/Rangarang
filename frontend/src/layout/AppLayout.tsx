@@ -9,7 +9,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 
 /** Shared frame. Signed-in pages get navigation and sign-out; others get the title only. */
 export function AppLayout() {
-  const { signedIn, signOut } = useSession();
+  const { signedIn, role, signOut } = useSession();
   const navigate = useNavigate();
 
   return (
@@ -18,13 +18,18 @@ export function AppLayout() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <p className="text-lg font-semibold">Event Ticket Booking</p>
           {signedIn && (
-            <nav aria-label="Main" className="flex items-center gap-4">
+            <nav aria-label="Main" className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <NavLink to="/events" className={navClass}>
                 Events
               </NavLink>
               <NavLink to="/bookings" className={navClass}>
                 My Bookings
               </NavLink>
+              {role === 'admin' && (
+                <NavLink to="/admin/events" className={navClass}>
+                  Manage events
+                </NavLink>
+              )}
               <Button
                 variant="secondary"
                 onClick={() => {

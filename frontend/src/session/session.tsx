@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { createApiClient, type ApiClient } from '../api/client';
-import { clearStoredToken, readStoredToken, storeToken } from './token-storage';
+import { clearStoredToken, readStoredToken, roleOf, storeToken, type Role } from './token-storage';
 
 interface Session {
   signedIn: boolean;
+  /** The role the session's token claims, for deciding what to show. Null when signed out. */
+  role: Role | null;
   /** True after the server rejected the session, until the next sign-in. */
   expired: boolean;
   signIn(token: string): void;
@@ -38,7 +40,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const api = useMemo(() => createApiClient({ token, onUnauthenticated: expire }), [token, expire]);
 
   const value = useMemo(
-    () => ({ signedIn: token !== null, expired, signIn, signOut, api }),
+    () => ({ signedIn: token !== null, role: token ? roleOf(token) : null, expired, signIn, signOut, api }),
     [token, expired, signIn, signOut, api],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

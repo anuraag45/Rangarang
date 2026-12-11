@@ -3,8 +3,10 @@ import type {
   BookingHistoryItem,
   CancelledBooking,
   Credentials,
+  EventDetailsInput,
   EventSearchQuery,
   EventSummary,
+  NewEventInput,
   PublicUser,
   Registration,
 } from './types';
@@ -103,8 +105,12 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
       }
       throw error;
     }
+    // DELETE answers 204 with an empty body.
+    if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
   }
+
+  const eventPath = (eventId: string) => `/api/events/${encodeURIComponent(eventId)}`;
 
   return {
     register: (registration: Registration) =>
@@ -127,6 +133,13 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
       }),
     listMyBookings: ({ signal }: RequestOptions = {}) =>
       request<BookingHistoryItem[]>('GET', '/api/bookings/me', { auth: true, signal }),
+    createEvent: (event: NewEventInput) =>
+      request<EventSummary>('POST', '/api/events', { body: event, auth: true }),
+    updateEvent: (eventId: string, details: EventDetailsInput) =>
+      request<EventSummary>('PUT', eventPath(eventId), { body: details, auth: true }),
+    deleteEvent: (eventId: string) => request<void>('DELETE', eventPath(eventId), { auth: true }),
+    addSeats: (eventId: string, seats: number) =>
+      request<EventSummary>('POST', `${eventPath(eventId)}/add-seats`, { body: { seats }, auth: true }),
     cancelBooking: (bookingId: string) =>
       request<CancelledBooking>('POST', `/api/bookings/${encodeURIComponent(bookingId)}/cancel`, { auth: true }),
   };

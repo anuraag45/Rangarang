@@ -11,6 +11,21 @@ export interface EventSummary {
   seatsAvailable: number;
 }
 
+/** The body of POST /api/events. */
+export interface NewEventInput {
+  code: string;
+  name: string;
+  venue: string;
+  category: string;
+  /** UTC ISO 8601. */
+  startsAt: string;
+  ticketPricePaise: number;
+  seatsAvailable: number;
+}
+
+/** The body of PUT /api/events/:id. Seat counts change only through add-seats. */
+export type EventDetailsInput = Omit<NewEventInput, 'seatsAvailable'>;
+
 /** Query parameters of GET /api/events/search, already in the API's format. */
 export interface EventSearchQuery {
   name?: string;
