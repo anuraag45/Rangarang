@@ -25,7 +25,7 @@ export class ApiError extends Error {
   }
 }
 
-/** The request never got a response, so its outcome is unknown. */
+/** The response was unavailable or unreadable, so a write may already have happened. */
 export class NetworkError extends Error {
   constructor() {
     super(GENERIC_MESSAGE);
@@ -34,8 +34,8 @@ export class NetworkError extends Error {
 }
 
 /**
- * True when a write may or may not have happened: no response arrived, or the server
- * failed unexpectedly. Such a request must not be repeated automatically.
+ * True when the response was unavailable or unreadable, or the server failed unexpectedly.
+ * Such a write must not be repeated automatically.
  */
 export function isOutcomeUnknown(error: unknown): boolean {
   return error instanceof NetworkError || (error instanceof ApiError && error.status >= 500);
@@ -77,7 +77,7 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
   async function request<T>(
     method: string,
     path: string,
-    options: { body?: unknown; auth: boolean; signal?: AbortSignal },
+    options: { body?: unknown; auth: boolean; signal?: AbortSignal; unknownOutcomeOnBodyFailure?: boolean },
   ): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -107,7 +107,12 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
     }
     // DELETE answers 204 with an empty body.
     if (response.status === 204) return undefined as T;
-    return (await response.json()) as T;
+    try {
+      return (await response.json()) as T;
+    } catch (failure) {
+      if (options.unknownOutcomeOnBodyFailure) throw new NetworkError();
+      throw failure;
+    }
   }
 
   const eventPath = (eventId: string) => `/api/events/${encodeURIComponent(eventId)}`;
@@ -130,6 +135,7 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
       request<Booking>('POST', `/api/events/${encodeURIComponent(eventId)}/book`, {
         body: { tickets },
         auth: true,
+        unknownOutcomeOnBodyFailure: true,
       }),
     listMyBookings: ({ signal }: RequestOptions = {}) =>
       request<BookingHistoryItem[]>('GET', '/api/bookings/me', { auth: true, signal }),
