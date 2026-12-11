@@ -1,6 +1,7 @@
 import { InvalidCredentialsError } from './invalid-credentials.error.js';
 
-export type Role = 'user' | 'admin';
+export const ROLES = ['user', 'admin'] as const;
+export type Role = (typeof ROLES)[number];
 
 export interface RegistrationInput {
   name: string;
