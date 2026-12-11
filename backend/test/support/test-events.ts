@@ -58,3 +58,15 @@ export async function insertEvent(client: ClientBase, fixture: EventFixture): Pr
   }
   return { id: inserted.id, ...event, startsAt: fixture.startsAt.toISOString() };
 }
+
+/** Reads the seat inventory, including capacity, which the API never returns. */
+export async function readInventory(
+  client: ClientBase,
+  eventId: string,
+): Promise<{ capacity: number; seatsAvailable: number } | null> {
+  const { rows } = await client.query<{ capacity: number; seatsAvailable: number }>(
+    'SELECT capacity, seats_available AS "seatsAvailable" FROM events WHERE id = $1',
+    [eventId],
+  );
+  return rows[0] ?? null;
+}
