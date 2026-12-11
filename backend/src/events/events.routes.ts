@@ -41,9 +41,72 @@ const eventSchema = z.object(
   { error: 'request body must be a JSON object' },
 );
 
+function optionalSearchText(field: string) {
+  return z
+    .string({ error: `${field} must be a single text value` })
+    .trim()
+    .min(1, { error: `${field} must not be blank` })
+    .optional();
+}
+
+function optionalDateTime(field: string) {
+  return z
+    .iso.datetime({ offset: true, error: `${field} must be an ISO 8601 date-time with a time zone` })
+    .transform((value) => new Date(value))
+    .optional();
+}
+
+/** Query values arrive as text, so digits are checked before converting to a number. */
+function optionalPricePaise(field: string) {
+  return z
+    .string({ error: `${field} must be a whole number of paise` })
+    .regex(/^\d+$/, { error: `${field} must be a whole number of paise` })
+    .transform(Number)
+    .pipe(z.int().max(INT4_MAX, { error: `${field} is too large` }))
+    .optional();
+}
+
+/** Search query. Absent filters are ignored; unknown parameters are stripped. */
+const searchSchema = z
+  .object({
+    name: optionalSearchText('name'),
+    venue: optionalSearchText('venue'),
+    category: optionalSearchText('category'),
+    from: optionalDateTime('from'),
+    to: optionalDateTime('to'),
+    minPricePaise: optionalPricePaise('minPricePaise'),
+    maxPricePaise: optionalPricePaise('maxPricePaise'),
+  })
+  .refine((q) => q.from === undefined || q.to === undefined || q.from <= q.to, {
+    error: 'from must not be after to',
+    path: ['from'],
+  })
+  .refine(
+    (q) =>
+      q.minPricePaise === undefined ||
+      q.maxPricePaise === undefined ||
+      q.minPricePaise <= q.maxPricePaise,
+    { error: 'minPricePaise must not be greater than maxPricePaise', path: ['minPricePaise'] },
+  );
+
+
 /** HTTP adapter for events. Every route requires a signed-in caller. */
 export function createEventsRouter(eventService: EventService, authenticate: RequestHandler): Router {
   const router = Router();
+
+  router.get('/', authenticate, async (_req, res) => {
+    res.status(200).json(await eventService.listUpcoming());
+  });
+
+  // Registered as a fixed path, so a later "/:id" route cannot capture "search".
+  router.get('/search', authenticate, async (req, res) => {
+    const parsed = searchSchema.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json(validationFailedBody(parsed.error));
+      return;
+    }
+    res.status(200).json(await eventService.listUpcoming(parsed.data));
+  });
 
   router.post('/', authenticate, requireRole('admin'), async (req, res) => {
     const parsed = eventSchema.safeParse(req.body);
