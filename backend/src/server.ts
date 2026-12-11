@@ -1,0 +1,66 @@
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { Pool } from 'pg';
+import { createApp } from './app.js';
+import { PostgresUserRepository } from './auth/postgres-user.repository.js';
+import { PostgresBookingRepository } from './bookings/postgres-booking.repository.js';
+import { PostgresEventRepository } from './events/postgres-event.repository.js';
+
+export interface ServerOptions {
+  pool: Pool;
+  /** 0 picks a free port. */
+  port: number;
+  jwtSecret: string;
+}
+
+export interface RunningServer {
+  port: number;
+  /** Stops accepting connections, waits for open requests, then closes the pool. */
+  stop(): Promise<void>;
+}
+
+/** Fails fast with a clear message instead of answering requests with 500s. */
+async function assertSchemaReady(pool: Pool): Promise<void> {
+  // bookings is created by the latest migration, so its presence means the schema is current.
+  const { rows } = await pool.query<{ ready: boolean }>(
+    "SELECT to_regclass('public.bookings') IS NOT NULL AS ready",
+  );
+  if (!rows[0]?.ready) {
+    throw new Error('The database schema is missing or out of date. Run "npm run db:migrate" first.');
+  }
+}
+
+function listen(app: ReturnType<typeof createApp>, port: number): Promise<Server> {
+  return new Promise((resolve, reject) => {
+    const server = app.listen(port);
+    server.once('listening', () => resolve(server));
+    server.once('error', reject);
+  });
+}
+
+function close(server: Server): Promise<void> {
+  return new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
+}
+
+/** Wires the real repositories to one shared pool and starts listening. */
+export async function startServer({ pool, port, jwtSecret }: ServerOptions): Promise<RunningServer> {
+  await assertSchemaReady(pool);
+  const app = createApp({
+    users: new PostgresUserRepository(pool),
+    events: new PostgresEventRepository(pool),
+    bookings: new PostgresBookingRepository(pool),
+    jwtSecret,
+  });
+  const server = await listen(app, port);
+
+  let stopping: Promise<void> | undefined;
+  return {
+    port: (server.address() as AddressInfo).port,
+    stop: () => {
+      stopping ??= close(server).then(() => pool.end());
+      return stopping;
+    },
+  };
+}

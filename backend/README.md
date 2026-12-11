@@ -1,0 +1,81 @@
+# Event Ticket Booking API
+
+Express and TypeScript REST API backed by PostgreSQL.
+
+## Prerequisites
+
+- Node.js 24
+- PostgreSQL, with a role that owns two databases:
+  - `etb_dev` for running the API
+  - `etb_test` for the automated tests
+
+  The server and the admin script refuse to use `etb_test`, because the tests delete what they create.
+
+Create the databases once, as the PostgreSQL superuser. For example, in Ubuntu or WSL:
+
+```bash
+sudo -u postgres createuser --pwprompt etb
+sudo -u postgres createdb --owner=etb etb_dev
+sudo -u postgres createdb --owner=etb etb_test
+```
+
+## Start the API from a clean checkout
+
+```bash
+cd backend
+npm ci
+cp .env.example .env        # then replace every placeholder in .env
+npm run db:migrate          # creates the tables in etb_dev; safe to rerun
+npm start                   # builds, then listens on PORT (default 3000)
+```
+
+Generate a `JWT_SECRET` of at least 32 characters with:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+On Windows, use `copy .env.example .env` instead of `cp`.
+
+`npm start` checks the configuration before it listens. A missing or invalid variable stops it with a list of the problems; the list names variables and never prints their values. The server also stops if the database schema is missing. Press Ctrl+C to stop the server; it finishes open requests and then closes its database pool.
+
+Variables that are already set in the environment take precedence over `.env`, so a deployment can provide them directly.
+
+## Create an admin
+
+Registration over HTTP only creates regular users. Create an admin with:
+
+```bash
+ADMIN_PASSWORD='<password>' npm run admin:create -- --name "Asha Rao" --email asha@example.com
+```
+
+In PowerShell:
+
+```powershell
+$env:ADMIN_PASSWORD = '<password>'; npm run admin:create -- --name "Asha Rao" --email asha@example.com; Remove-Item env:ADMIN_PASSWORD
+```
+
+The password is read from `ADMIN_PASSWORD`, so it doesn't end up in shell history or process lists. It must be at least 8 characters. If the email is already registered, the script changes nothing and exits with an error.
+
+## Run the tests
+
+```bash
+cp .env.example .env.test   # set PGDATABASE=etb_test and the same PG* credentials
+npm run db:migrate:test
+npm test
+npm run typecheck
+```
+
+`npm test` runs in two stages. The first stage runs every suite that works inside a rolled-back transaction, in parallel. The second stage runs the tests in `test/committed-data/` one file at a time. Those tests commit real rows to check locking and concurrency, and delete them afterwards.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Compiles `src/` to `dist/` |
+| `npm start` | Builds, then starts the API |
+| `npm run db:migrate` | Applies pending migrations to the database in `.env` |
+| `npm run db:migrate:test` | Applies pending migrations to the database in `.env.test` |
+| `npm run admin:create -- --name <name> --email <email>` | Builds, then creates an admin, reading the password from `ADMIN_PASSWORD` |
+| `npm test` | Runs both test stages |
+| `npm run typecheck` | Type-checks the source and tests |

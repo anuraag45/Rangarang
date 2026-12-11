@@ -1,7 +1,7 @@
 import express, { type Express } from 'express';
 import { createAuthenticate } from './auth/auth.middleware.js';
 import { createAuthRouter } from './auth/auth.routes.js';
-import { AuthService, type UserRepository } from './auth/auth.service.js';
+import { AuthService, type PasswordHasher, type UserRepository } from './auth/auth.service.js';
 import { BcryptPasswordHasher } from './auth/bcrypt-password.hasher.js';
 import { JwtTokenIssuer } from './auth/jwt-token.issuer.js';
 import { BookingService, type BookingRepository } from './bookings/booking.service.js';
@@ -15,6 +15,8 @@ export interface AppDependencies {
   bookings: BookingRepository;
   /** Secret used to sign access tokens (HS256). Never log it. */
   jwtSecret: string;
+  /** Defaults to bcrypt at its production cost. Tests pass a cheaper one. */
+  passwordHasher?: PasswordHasher;
 }
 
 /** Builds the Express app from its dependencies, so tests can supply their own. */
@@ -24,7 +26,7 @@ export function createApp(dependencies: AppDependencies): Express {
 
   const authService = new AuthService(
     dependencies.users,
-    new BcryptPasswordHasher(),
+    dependencies.passwordHasher ?? new BcryptPasswordHasher(),
     new JwtTokenIssuer(dependencies.jwtSecret),
   );
   app.use('/api/auth', createAuthRouter(authService));

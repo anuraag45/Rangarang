@@ -8,10 +8,16 @@
     "node": "^24.0.0"
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prestart": "npm run build",
+    "start": "node --env-file-if-exists=.env dist/main.js",
+    "db:migrate": "node --env-file-if-exists=.env node_modules/node-pg-migrate/bin/node-pg-migrate.js up --migrations-dir migrations",
+    "db:migrate:test": "node --env-file=.env.test node_modules/node-pg-migrate/bin/node-pg-migrate.js up --migrations-dir migrations",
+    "preadmin:create": "npm run build",
+    "admin:create": "node --env-file-if-exists=.env dist/scripts/create-admin.js",
     "test": "vitest run --exclude \"test/committed-data/**\" && vitest run test/committed-data --no-file-parallelism",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
-    "db:migrate:test": "node --env-file=.env.test node_modules/node-pg-migrate/bin/node-pg-migrate.js up --migrations-dir migrations"
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

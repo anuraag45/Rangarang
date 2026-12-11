@@ -4,28 +4,8 @@ import { errorBody, validationFailedBody } from '../http/error-body.js';
 import type { AuthService } from './auth.service.js';
 import { EmailAlreadyRegisteredError } from './email-already-registered.error.js';
 import { InvalidCredentialsError } from './invalid-credentials.error.js';
+import { registrationSchema } from './registration.schema.js';
 
-const MIN_PASSWORD_LENGTH = 8;
-
-/**
- * Shape of a valid registration request. Unknown fields (e.g. role) are stripped.
- * The password is checked but never trimmed or otherwise changed.
- */
-const registrationSchema = z.object(
-  {
-    name: z.string({ error: 'name is required' }).trim().min(1, { error: 'name must not be blank' }),
-    email: z
-      .string({ error: 'email is required' })
-      .trim()
-      .pipe(z.email({ error: 'email must be a valid email address' })),
-    password: z
-      .string({ error: 'password is required' })
-      .min(MIN_PASSWORD_LENGTH, {
-        error: `password must be at least ${MIN_PASSWORD_LENGTH} characters`,
-      }),
-  },
-  { error: 'request body must be a JSON object' },
-);
 
 /**
  * Login only checks that both fields are strings. Format and length rules are

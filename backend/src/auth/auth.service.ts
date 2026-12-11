@@ -89,7 +89,7 @@ export class AuthService {
   }
 }
 
-/** Registration and login must agree on what counts as the same email. */
-function normalizeEmail(email: string): string {
+/** Registration, login and admin provisioning must agree on what counts as the same email. */
+export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
