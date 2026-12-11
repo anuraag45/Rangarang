@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOST_RESPONSE, deferredReply, fakeBackend } from './support/fake-backend';
 import { renderApp } from './support/render-app';
@@ -260,5 +260,46 @@ describe('booking tickets from Upcoming events', () => {
     await user.type(tickets, '{Enter}');
     expect(backend.requestsTo('/api/events/12/book')).toHaveLength(1);
     await waitFor(() => expect(backend.requestsTo('/api/events')).toHaveLength(2));
+  });
+
+  it('blocks a second booking when the HTTP 201 response body cannot be read', async () => {
+    const bookingPath = '/api/events/12/book';
+    const { name, venue, startsAt } = indieNight;
+    const backend = fakeBackend({
+      'GET /api/events': { status: 200, body: [indieNight] },
+      [`POST ${bookingPath}`]: { status: 201 },
+      'GET /api/bookings/me': {
+        status: 200,
+        body: [{ ...confirmedBooking(), cancelledAt: null, event: { name, venue, startsAt } }],
+      },
+    });
+    const fetchFromBackend = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await fetchFromBackend(input, init);
+      if (response.status !== 201) return response;
+
+      const body = new ReadableStream({
+        pull(controller) {
+          controller.error(new TypeError('Connection lost while reading the booking response'));
+        },
+      }, { highWaterMark: 0 });
+      return new Response(body, { status: response.status, headers: response.headers });
+    });
+
+    const { user } = renderApp('/events');
+    const dialog = await openBooking(user, name);
+    await chooseTickets(user, dialog, '2');
+    const form = dialog.querySelector('form')!;
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm booking' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('It may have gone through. Check My Bookings before trying again.');
+    expectNoConfirmAction(dialog);
+    fireEvent.submit(form);
+    expect(backend.requestsTo(bookingPath).map(({ method }) => method)).toEqual(['POST']);
+
+    await user.click(within(dialog).getByRole('link', { name: 'View My Bookings' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'My Bookings' })).toBeInTheDocument();
+    expect(await screen.findByRole('article', { name })).toHaveTextContent('Confirmed');
   });
 });
