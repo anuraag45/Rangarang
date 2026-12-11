@@ -8,7 +8,7 @@
     "node": "^24.0.0"
   },
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run --exclude \"test/committed-data/**\" && vitest run test/committed-data",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "db:migrate:test": "node --env-file=.env.test node_modules/node-pg-migrate/bin/node-pg-migrate.js up --migrations-dir migrations"

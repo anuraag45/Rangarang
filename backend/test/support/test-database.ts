@@ -7,6 +7,24 @@ process.loadEnvFile(fileURLToPath(new URL('../../.env.test', import.meta.url)));
 
 const EXPECTED_DATABASE = 'etb_test';
 
+/** Guard: never write to anything except the dedicated test database. */
+async function assertTestDatabase(client: pg.ClientBase): Promise<void> {
+  const { rows } = await client.query<{ name: string }>('SELECT current_database() AS name');
+  if (rows[0]?.name !== EXPECTED_DATABASE) {
+    throw new Error(
+      `Refusing to run: connected to "${rows[0]?.name}", expected "${EXPECTED_DATABASE}"`,
+    );
+  }
+}
+
+/** A plain autocommit client for etb_test. The caller must end it and clean up its rows. */
+export async function connectToTestDatabase(): Promise<pg.Client> {
+  const client = new pg.Client();
+  await client.connect();
+  await assertTestDatabase(client);
+  return client;
+}
+
 /**
  * Gives the calling suite its own PostgreSQL client for etb_test.
  * Call it inside a describe block. Each test runs inside a transaction
@@ -17,14 +35,7 @@ export function useTransactionalTestDatabase(): pg.Client {
 
   beforeAll(async () => {
     await client.connect();
-
-    // Guard: never write to anything except the dedicated test database.
-    const { rows } = await client.query<{ name: string }>('SELECT current_database() AS name');
-    if (rows[0]?.name !== EXPECTED_DATABASE) {
-      throw new Error(
-        `Refusing to run: connected to "${rows[0]?.name}", expected "${EXPECTED_DATABASE}"`,
-      );
-    }
+    await assertTestDatabase(client);
   });
 
   beforeEach(async () => {
