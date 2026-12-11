@@ -12,12 +12,29 @@ export interface Booking {
   bookedAt: Date;
 }
 
+/** A stored booking, including when it was cancelled (null while confirmed). */
+export interface BookingRecord extends Booking {
+  cancelledAt: Date | null;
+}
+
+/** A booking in the caller's history, with the event details needed to display it. */
+export interface BookingHistoryItem extends BookingRecord {
+  event: { name: string; venue: string; startsAt: Date };
+}
+
 export interface BookingRepository {
   /**
    * Reserves the seats and records the booking in one atomic step. Throws
    * EventNotFoundError, EventAlreadyStartedError or InsufficientSeatsError.
    */
   create(userId: string, eventId: string, tickets: number): Promise<Booking>;
+  /** The user's bookings, confirmed and cancelled, newest first. */
+  findByUser(userId: string): Promise<BookingHistoryItem[]>;
+  /**
+   * Cancels the user's own booking and returns its seats in one atomic step. Throws
+   * BookingNotFoundError, BookingAlreadyCancelledError or EventAlreadyStartedError.
+   */
+  cancel(userId: string, bookingId: string): Promise<BookingRecord>;
 }
 
 /** Applies the booking rules. Knows nothing about HTTP or PostgreSQL. */
@@ -27,5 +44,14 @@ export class BookingService {
   /** The price and status always come from the server, never from the caller. */
   book(userId: string, eventId: string, tickets: number): Promise<Booking> {
     return this.bookings.create(userId, eventId, tickets);
+  }
+
+  history(userId: string): Promise<BookingHistoryItem[]> {
+    return this.bookings.findByUser(userId);
+  }
+
+  /** Only the user who made a booking may cancel it. */
+  cancel(userId: string, bookingId: string): Promise<BookingRecord> {
+    return this.bookings.cancel(userId, bookingId);
   }
 }

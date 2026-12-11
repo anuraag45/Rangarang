@@ -1,7 +1,14 @@
 import type { ClientBase, Pool } from 'pg';
 import { withTransaction } from '../db/transaction.js';
 import { EventNotFoundError } from '../events/event-not-found.error.js';
-import type { Booking, BookingRepository } from './booking.service.js';
+import { BookingAlreadyCancelledError } from './booking-already-cancelled.error.js';
+import { BookingNotFoundError } from './booking-not-found.error.js';
+import type {
+  Booking,
+  BookingHistoryItem,
+  BookingRecord,
+  BookingRepository,
+} from './booking.service.js';
 import { EventAlreadyStartedError } from './event-already-started.error.js';
 import { InsufficientSeatsError } from './insufficient-seats.error.js';
 
@@ -62,6 +69,99 @@ export class PostgresBookingRepository implements BookingRepository {
         [eventId],
       );
       throw reasons[0]?.started ? new EventAlreadyStartedError() : new InsufficientSeatsError();
+    });
+  }
+
+  async findByUser(userId: string): Promise<BookingHistoryItem[]> {
+    // Prices come from the booking row, so later event price changes never show here.
+    const { rows } = await this.db.query<
+      BookingRecord & { eventName: string; eventVenue: string; eventStartsAt: Date }
+    >(
+      `SELECT b.id,
+              b.user_id           AS "userId",
+              b.event_id          AS "eventId",
+              b.tickets,
+              b.unit_price_paise  AS "unitPricePaise",
+              b.total_price_paise AS "totalPricePaise",
+              b.status,
+              b.booked_at         AS "bookedAt",
+              b.cancelled_at      AS "cancelledAt",
+              e.name              AS "eventName",
+              e.venue             AS "eventVenue",
+              e.starts_at         AS "eventStartsAt"
+       FROM bookings b
+       JOIN events e ON e.id = b.event_id
+       WHERE b.user_id = $1
+       ORDER BY b.booked_at DESC, b.id DESC`,
+      [userId],
+    );
+    return rows.map(({ eventName, eventVenue, eventStartsAt, ...booking }) => ({
+      ...booking,
+      event: { name: eventName, venue: eventVenue, startsAt: eventStartsAt },
+    }));
+  }
+
+  cancel(userId: string, bookingId: string): Promise<BookingRecord> {
+    return withTransaction(this.db, async (tx) => {
+      // 1. Lock the booking, but only if the caller owns it. A missing booking and
+      //    someone else's booking both match no row, so both become the same 404.
+      //    A competing cancellation of this booking waits here, before any check.
+      const { rows: owned } = await tx.query<{ eventId: string }>(
+        `SELECT event_id AS "eventId" FROM bookings
+         WHERE id = $1 AND user_id = $2
+         FOR NO KEY UPDATE`,
+        [bookingId, userId],
+      );
+      const [booking] = owned;
+      if (!booking) {
+        throw new BookingNotFoundError();
+      }
+
+      // 2. Lock its event, so a booking for the same event cannot interleave.
+      //    Always booking first, then event; booking creation locks only the event.
+      await tx.query('SELECT 1 FROM events WHERE id = $1 FOR NO KEY UPDATE', [booking.eventId]);
+
+      // 3. A new statement, started while both locks are held: it sees the committed
+      //    status and reads the current database clock. status = 'confirmed' is what
+      //    makes the seats come back exactly once.
+      const { rows } = await tx.query<BookingRecord>(
+        `WITH cancelled AS (
+           UPDATE bookings
+           SET status = 'cancelled', cancelled_at = clock_timestamp()
+           WHERE id = $1::bigint
+             AND status = 'confirmed'
+             AND EXISTS (
+               SELECT 1 FROM events
+               WHERE events.id = bookings.event_id AND events.starts_at > clock_timestamp()
+             )
+           RETURNING ${BOOKING_COLUMNS}, cancelled_at AS "cancelledAt"
+         ),
+         restored AS (
+           UPDATE events
+           SET seats_available = events.seats_available + cancelled.tickets
+           FROM cancelled
+           WHERE events.id = cancelled."eventId"
+           RETURNING events.id
+         )
+         SELECT cancelled.* FROM cancelled JOIN restored ON restored.id = cancelled."eventId"`,
+        [bookingId],
+      );
+      const [cancelled] = rows;
+      if (cancelled) {
+        return cancelled;
+      }
+
+      // 4. Still under both locks, so the reason cannot change before we read it.
+      const { rows: reasons } = await tx.query<{ status: string; started: boolean }>(
+        `SELECT b.status, e.starts_at <= clock_timestamp() AS started
+         FROM bookings b JOIN events e ON e.id = b.event_id
+         WHERE b.id = $1`,
+        [bookingId],
+      );
+      const [reason] = reasons;
+      if (reason?.status === 'cancelled') throw new BookingAlreadyCancelledError();
+      if (reason?.started) throw new EventAlreadyStartedError();
+      throw new Error(`Booking ${bookingId} could not be cancelled for an unknown reason`);
     });
   }
 }
