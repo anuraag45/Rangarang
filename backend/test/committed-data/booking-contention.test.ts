@@ -4,7 +4,8 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildTestApp } from '../support/test-app.js';
 import { connectToTestDatabase, createTestPool } from '../support/test-database.js';
-import { lockEventRow, waitForSessionsWaitingBehind } from '../support/lock-waits.js';
+import { lockBookingRow, lockEventRow, waitForSessionsWaitingBehind } from '../support/lock-waits.js';
+import { bookTickets, readBookingRow } from '../support/test-bookings.js';
 import { newUserSession } from '../support/test-sessions.js';
 
 /** Commits real rows through the pool, as production does, and deletes them afterwards. */
@@ -116,5 +117,36 @@ describe('booking through the connection pool', () => {
 
     expect(response.status).toBe(500);
     expect(await committedState(eventId)).toEqual({ bookings: 0, seatsAvailable: 10 });
+  });
+
+  it('returns the seats exactly once when two cancellations race', async () => {
+    const app = buildTestApp(pool);
+    const owner = await newUserSession(app);
+    userIds.push(owner.id);
+    const eventId = await insertCommittedEvent(10);
+    const booking = await bookTickets(app, owner, eventId, 3);
+    expect(await committedState(eventId)).toEqual({ bookings: 1, seatsAvailable: 7 });
+
+    // Hold the booking row so both cancellations are queued on it.
+    const lockerPid = await lockBookingRow(locker, booking.id);
+    const attempts = [1, 2].map(() =>
+      request(app)
+        .post(`/api/bookings/${booking.id}/cancel`)
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .then((response) => response),
+    );
+    pending = attempts;
+    const waiting = await waitForSessionsWaitingBehind(observer, lockerPid, 2);
+    expect(waiting).toHaveLength(2);
+    await locker.query('COMMIT');
+
+    const responses = await Promise.all(attempts);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect(responses.find((response) => response.status === 409)?.body).toEqual({
+      error: { code: 'BOOKING_ALREADY_CANCELLED', message: 'Booking is already cancelled' },
+    });
+    expect(await committedState(eventId)).toEqual({ bookings: 1, seatsAvailable: 10 });
+    expect((await readBookingRow(observer, booking.id))?.status).toBe('cancelled');
   });
 });

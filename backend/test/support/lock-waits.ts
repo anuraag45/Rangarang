@@ -8,12 +8,20 @@ export async function waitUntil(condition: () => Promise<boolean>, timeoutMs: nu
   }
 }
 
-/** Opens a transaction on `locker` that locks one event row without changing it. Returns its pid. */
-export async function lockEventRow(locker: ClientBase, eventId: string): Promise<number> {
+/** Opens a transaction on `locker` that locks one row without changing it. Returns its pid. */
+async function lockRow(locker: ClientBase, table: 'events' | 'bookings', id: string): Promise<number> {
   await locker.query('BEGIN');
-  await locker.query('SELECT id FROM events WHERE id = $1 FOR UPDATE', [eventId]);
+  await locker.query(`SELECT id FROM ${table} WHERE id = $1 FOR UPDATE`, [id]);
   const { rows } = await locker.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
   return rows[0]!.pid;
+}
+
+export function lockEventRow(locker: ClientBase, eventId: string): Promise<number> {
+  return lockRow(locker, 'events', eventId);
+}
+
+export function lockBookingRow(locker: ClientBase, bookingId: string): Promise<number> {
+  return lockRow(locker, 'bookings', bookingId);
 }
 
 export interface WaitingSession {
