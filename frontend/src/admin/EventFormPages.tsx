@@ -32,8 +32,11 @@ export function CreateEventPage() {
   const navigate = useNavigate();
 
   return (
-    <section className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold text-slate-900">New event</h1>
+    <section className="mx-auto flex w-full max-w-[760px] flex-col gap-5 pt-6 md:pt-10">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="type-display text-[38px] md:text-[56px]">New event</h1>
+        <p className="text-ink-600">All fields are required. Times are in your local time zone.</p>
+      </div>
       <EventForm
         mode="create"
         initial={EMPTY_EVENT_FORM}
@@ -87,13 +90,13 @@ export function EditEventPage() {
   }, [api, id, reloads]);
 
   return (
-    <section className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold text-slate-900">
+    <section className="mx-auto flex w-full max-w-[760px] flex-col gap-5 pt-6 md:pt-10">
+      <h1 className="type-display text-[38px] [overflow-wrap:anywhere] md:text-[56px]">
         {load.state === 'found' ? `Edit event: ${load.event.code}` : 'Edit event'}
       </h1>
 
       {load.state === 'loading' && (
-        <p aria-busy="true" className="text-slate-700">
+        <p aria-busy="true" className="rounded-2xl border border-dashed border-line bg-paper px-5 py-8 text-center text-ink-600">
           Loading event…
         </p>
       )}
@@ -108,8 +111,8 @@ export function EditEventPage() {
       )}
 
       {load.state === 'missing' && (
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-slate-700">
+        <div className="flex flex-col items-start gap-3 rounded-2xl border border-line bg-paper px-5 py-6">
+          <p className="text-ink-600">
             This event isn&apos;t upcoming any more, or it was deleted, so it can&apos;t be edited here.
           </p>
           <Link to="/admin/events" className={buttonClass('secondary')}>

@@ -13,6 +13,9 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Whole-app tests type into many fields. On a busy machine the slowest took 3.5–3.9 s
+    // before the redesign and 4.3–5.1 s after, against Vitest's 5 s default.
+    testTimeout: 15_000,
     setupFiles: ['./test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'test/**/*.test.{ts,tsx}'],
   },

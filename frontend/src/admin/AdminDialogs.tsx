@@ -3,7 +3,7 @@ import { ApiError, isOutcomeUnknown, messageFor } from '../api/client';
 import type { EventSummary } from '../api/types';
 import { MAX_DB_INTEGER, formatSeatsLeft } from '../format';
 import { useSession } from '../session/session';
-import { Button, ErrorMessage, Field, useModalDialog } from '../ui';
+import { Button, ErrorMessage, Field, dialogClass, useModalDialog } from '../ui';
 
 const OUTCOME_UNKNOWN =
   "We couldn't confirm the change. It may have gone through. Refresh the list to check before trying again.";
@@ -36,10 +36,10 @@ function AdminDialog({
       aria-labelledby={headingId}
       onKeyDown={onKeyDown}
       onCancel={(cancel) => cancel.preventDefault()}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-md border border-slate-300 bg-white p-0 text-slate-900 backdrop:bg-slate-900/50"
+      className={`${dialogClass} max-w-md`}
     >
-      <div className="flex flex-col gap-4 p-5">
-        <h2 id={headingId} className="text-xl font-semibold">
+      <div className="flex max-h-[calc(100dvh-1rem)] flex-col gap-4 overflow-y-auto overscroll-contain p-5">
+        <h2 id={headingId} className="type-display text-[30px] [overflow-wrap:anywhere]">
           {heading}
         </h2>
         {children}
@@ -54,7 +54,7 @@ type Stopped = { message: string; refresh: boolean };
 function StoppedActions({ stopped, onClose, closeRef }: { stopped: Stopped; onClose(refresh: boolean): void; closeRef: RefObject<HTMLButtonElement | null> }) {
   return (
     <div className="flex justify-end">
-      <Button ref={closeRef} type="button" onClick={() => onClose(stopped.refresh)}>
+      <Button ref={closeRef} type="button" variant="ink" onClick={() => onClose(stopped.refresh)}>
         {stopped.refresh ? 'Refresh list' : 'Close'}
       </Button>
     </div>
@@ -135,9 +135,12 @@ export function AddSeatsDialog({
       busy={pending}
       onDismiss={() => onClose(stopped?.refresh ?? false)}
     >
-      <p className="text-slate-700">
-        {event.code} · Currently <span className="tabular-nums">{formatSeatsLeft(event.seatsAvailable)}</span>
-      </p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-[10px] bg-page px-3.5 py-3 tabular-nums">
+        <dt className="text-ink-600">Code</dt>
+        <dd className="text-right font-semibold [overflow-wrap:anywhere]">{event.code}</dd>
+        <dt className="text-ink-600">Currently</dt>
+        <dd className="text-right font-semibold">{formatSeatsLeft(event.seatsAvailable)}</dd>
+      </dl>
       {stopped ? (
         <>
           <ErrorMessage>{stopped.message}</ErrorMessage>
@@ -165,10 +168,10 @@ export function AddSeatsDialog({
             />
           </fieldset>
           <div className="flex flex-wrap justify-end gap-3">
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => onClose(false)}>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => onClose(false)} className="max-sm:flex-1">
               Close
             </Button>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" variant="ink" disabled={pending} className="max-sm:flex-1">
               {pending ? 'Adding…' : 'Add seats'}
             </Button>
           </div>
@@ -237,7 +240,7 @@ export function DeleteEventDialog({
       busy={pending}
       onDismiss={() => onClose(stopped?.refresh ?? false)}
     >
-      <p className="font-medium">
+      <p className="font-semibold [overflow-wrap:anywhere]">
         Delete {event.name} ({event.code})?
       </p>
       {stopped ? (
@@ -247,12 +250,12 @@ export function DeleteEventDialog({
         </>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-4">
-          <p className="text-slate-700">This can&apos;t be undone.</p>
+          <p className="text-ink-600">This can&apos;t be undone.</p>
           <div className="flex flex-wrap justify-end gap-3">
-            <Button ref={keepRef} type="button" variant="secondary" disabled={pending} onClick={() => onClose(false)}>
+            <Button ref={keepRef} type="button" variant="secondary" disabled={pending} onClick={() => onClose(false)} className="max-sm:flex-1">
               Keep event
             </Button>
-            <Button type="submit" variant="danger" disabled={pending}>
+            <Button type="submit" variant="danger" disabled={pending} className="max-sm:flex-1">
               {pending ? 'Deleting…' : 'Delete event'}
             </Button>
           </div>

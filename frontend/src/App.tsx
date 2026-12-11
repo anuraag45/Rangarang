@@ -23,9 +23,9 @@ function RequireAdmin() {
   const { role } = useSession();
   if (role === 'admin') return <Outlet />;
   return (
-    <section className="flex flex-col items-start gap-4">
-      <h1 className="text-2xl font-semibold text-slate-900">Access denied</h1>
-      <p className="text-slate-700">You don&apos;t have access to this page.</p>
+    <section className="mt-10 flex max-w-xl flex-col items-start gap-4 rounded-2xl border border-line bg-paper p-6">
+      <h1 className="type-display text-[38px]">Access denied</h1>
+      <p className="text-ink-600">You don&apos;t have access to this page.</p>
       <Link to="/events" className={buttonClass('secondary')}>
         Back to events
       </Link>

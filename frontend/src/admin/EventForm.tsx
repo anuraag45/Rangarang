@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button, ErrorMessage, Field, buttonClass, linkClass } from '../ui';
 import {
@@ -33,6 +33,15 @@ const zone = new Intl.DateTimeFormat('en-IN', { timeZoneName: 'short' })
   .find((part) => part.type === 'timeZoneName')?.value;
 
 export const fieldId = (field: EventFormField) => `event-${field}`;
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-4 md:px-[22px] md:pt-5 md:pb-[22px]">
+      <h2 className="type-title text-xl">{title}</h2>
+      {children}
+    </section>
+  );
+}
 
 export function EventForm({ mode, initial, original, submitLabel, pendingLabel, onSubmit }: EventFormProps) {
   const [values, setValues] = useState(initial);
@@ -89,9 +98,9 @@ export function EventForm({ mode, initial, original, submitLabel, pendingLabel, 
   );
 
   return (
-    <form onSubmit={submit} noValidate className="flex max-w-xl flex-col gap-4">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       {alert && (
-        <ErrorMessage>
+        <ErrorMessage tone={alert.checkList ? 'unknown' : 'error'}>
           {alert.message}{' '}
           {alert.checkList && (
             <Link to="/admin/events" className={linkClass}>
@@ -100,39 +109,45 @@ export function EventForm({ mode, initial, original, submitLabel, pendingLabel, 
           )}
         </ErrorMessage>
       )}
-      <fieldset disabled={pending} className="flex flex-col gap-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {input('code', { autoComplete: 'off', spellCheck: false })}
-          {input('name')}
-          {input('venue')}
-          {input('category')}
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1">
-            {input('startsAt', { type: 'datetime-local', 'aria-describedby': 'event-startsAt-hint' })}
-            <p id="event-startsAt-hint" className="text-sm text-slate-600">
-              Your local time{zone ? ` (${zone})` : ''}
-            </p>
+      <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
+        <Section title="Event">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {input('code', { autoComplete: 'off', spellCheck: false, translate: 'no' })}
+            {input('category', { autoComplete: 'off', hint: 'For example concert, sports, theatre or conference.' })}
           </div>
-          <div className="flex flex-col gap-1">
-            {input('price', { inputMode: 'decimal', placeholder: '1499.00', 'aria-describedby': 'event-price-hint' })}
-            <p id="event-price-hint" className="text-sm text-slate-600">
-              Enter 0 for a free event.
-            </p>
+          {input('name', { autoComplete: 'off' })}
+        </Section>
+        <Section title="When and where">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {input('startsAt', { type: 'datetime-local', hint: `Your local time${zone ? ` (${zone})` : ''}` })}
+            {input('venue', { autoComplete: 'off' })}
           </div>
-          {mode === 'create' && input('seats', { type: 'number', inputMode: 'numeric', min: 0, step: 1 })}
-        </div>
-        {mode === 'edit' && (
-          <p className="text-sm text-slate-600">Seats are changed with Add seats on the Manage events page.</p>
-        )}
+        </Section>
+        <Section title="Tickets">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {input('price', {
+              inputMode: 'decimal',
+              autoComplete: 'off',
+              placeholder: '1499.00',
+              leading: <span className="font-semibold text-ink-600">₹</span>,
+              inputClassName: 'tabular-nums',
+              hint: 'Enter 0 for a free event.',
+            })}
+            {mode === 'create' &&
+              input('seats', { type: 'number', inputMode: 'numeric', min: 0, step: 1, inputClassName: 'tabular-nums' })}
+          </div>
+          {mode === 'edit' && (
+            <p className="text-sm text-ink-600">Seats are changed with Add seats on the Manage events page.</p>
+          )}
+        </Section>
       </fieldset>
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={pending}>
-          {pending ? pendingLabel : submitLabel}
-        </Button>
-        <Link to="/admin/events" className={buttonClass('secondary')}>
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <Link to="/admin/events" className={`${buttonClass('secondary')} min-h-12 text-[17px]`}>
           Cancel
         </Link>
+        <Button type="submit" disabled={pending} className="min-h-12 text-[17px]">
+          {pending ? pendingLabel : submitLabel}
+        </Button>
       </div>
     </form>
   );

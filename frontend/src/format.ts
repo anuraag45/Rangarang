@@ -1,6 +1,15 @@
 const rupees = new Intl.NumberFormat('en-IN');
 const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 const zoneName = new Intl.DateTimeFormat('en-IN', { timeZoneName: 'short' });
+const stubParts = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+const stubTime = new Intl.DateTimeFormat('en-IN', { timeStyle: 'short' });
+
+/** The pieces of a date stub, in the viewer's time zone like formatDateTime: "Sun", "15", "Mar", "7:30 pm". */
+export function dateParts(iso: string): { weekday: string; day: string; month: string; time: string } {
+  const date = new Date(iso);
+  const part = (type: Intl.DateTimeFormatPartTypes) => stubParts.formatToParts(date).find((p) => p.type === type)?.value ?? '';
+  return { weekday: part('weekday'), day: part('day'), month: part('month'), time: stubTime.format(date) };
+}
 
 /** Formats whole paise exactly, using BigInt, e.g. 149950 -> "₹1,499.50". */
 export function formatPaise(paise: number | string): string {

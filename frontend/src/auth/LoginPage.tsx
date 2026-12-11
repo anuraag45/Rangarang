@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { messageFor } from '../api/client';
 import { useSession } from '../session/session';
 import { Button, ErrorMessage, Field, StatusMessage, linkClass } from '../ui';
+import { AuthShell } from './AuthShell';
 
 /** Set by the registration page when the account exists but automatic sign-in failed. */
 export interface LoginLocationState {
@@ -34,23 +35,25 @@ export function LoginPage() {
   }
 
   return (
-    <section className="mx-auto flex w-full max-w-md flex-col gap-6">
-      <h1 className="text-2xl font-semibold text-slate-900">Sign in</h1>
+    <AuthShell>
+      <h1 className="type-display text-[38px] min-[900px]:text-[44px]">Sign in</h1>
       {expired && <StatusMessage>Your session expired. Sign in again.</StatusMessage>}
-      {accountCreatedFor && !expired && <StatusMessage>Account created. Sign in to continue.</StatusMessage>}
+      {accountCreatedFor && !expired && <StatusMessage tone="success">Account created. Sign in to continue.</StatusMessage>}
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <form onSubmit={submit} className="flex flex-col gap-4">
         <fieldset disabled={pending} className="flex flex-col gap-4">
-          <Field label="Email" name="email" type="email" autoComplete="email" required value={email}
+          <Field label="Email" name="email" type="email" autoComplete="email" spellCheck={false} required value={email}
             onChange={(event) => setEmail(event.target.value)} />
           <Field label="Password" name="password" type="password" autoComplete="current-password" required
             value={password} onChange={(event) => setPassword(event.target.value)} />
-          <Button type="submit">{pending ? 'Signing in…' : 'Sign in'}</Button>
+          <Button type="submit" variant="ink" className="min-h-12 text-[17px]">
+            {pending ? 'Signing in…' : 'Sign in'}
+          </Button>
         </fieldset>
       </form>
-      <p className="text-slate-700">
+      <p className="text-ink-600">
         New here? <Link to="/register" className={linkClass}>Create an account</Link>
       </p>
-    </section>
+    </AuthShell>
   );
 }

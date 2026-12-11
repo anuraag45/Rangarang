@@ -1,11 +1,13 @@
+import { Clock, MapPin } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { messageFor } from '../api/client';
 import type { BookingHistoryItem } from '../api/types';
 import { useNowUntilStarts } from '../events/bookability';
+import { EventArtwork } from '../artwork';
 import { formatDateTime, formatPaise } from '../format';
 import { useSession } from '../session/session';
-import { Button, ErrorMessage, buttonClass } from '../ui';
+import { Button, DateStub, ErrorMessage, StatusMessage, buttonClass } from '../ui';
 import { CancelBookingDialog, type CancelOutcome } from './CancelBookingDialog';
 import { canCancel, ticketsLabel } from './eligibility';
 
@@ -149,20 +151,20 @@ export function BookingsPage() {
   }
 
   return (
-    <section className="flex flex-col gap-6">
-      <h1 id="bookings-heading" tabIndex={-1} className="text-2xl font-semibold text-slate-900">
+    <section className="flex flex-col gap-5 pt-6 md:pt-10">
+      <h1 id="bookings-heading" tabIndex={-1} className="type-display text-[38px] focus:outline-none md:text-[56px]">
         My Bookings
       </h1>
 
       {notice && (
         <div ref={noticeRef} tabIndex={-1} className="flex flex-col items-start gap-3 focus:outline-none">
           {notice.tone === 'success' ? (
-            <p role="status" className="rounded-md border border-green-800 bg-white p-3 text-green-800">
+            <StatusMessage tone="success">
               {notice.message}
               {notice.refreshFailed && ` ${REFRESH_FAILED}`}
-            </p>
+            </StatusMessage>
           ) : (
-            <ErrorMessage>
+            <ErrorMessage tone={notice.message === OUTCOME_UNKNOWN ? 'unknown' : 'error'}>
               {notice.message}
               {notice.refreshFailed && ` ${REFRESH_FAILED}`}
             </ErrorMessage>
@@ -176,7 +178,7 @@ export function BookingsPage() {
       )}
 
       {load.state === 'loading' && (
-        <p aria-busy="true" className="text-slate-700">
+        <p aria-busy="true" className="rounded-2xl border border-dashed border-line bg-paper px-5 py-8 text-center text-ink-600">
           Loading your bookings…
         </p>
       )}
@@ -191,16 +193,17 @@ export function BookingsPage() {
       )}
 
       {load.state === 'loaded' && load.bookings.length === 0 && (
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-slate-700">You have no bookings yet.</p>
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-paper px-5 py-8 text-center">
+          <p className="text-ink-600">You have no bookings yet.</p>
           <Link to="/events" className={buttonClass('primary')}>
             Browse events
           </Link>
         </div>
       )}
 
+      {/* The order the API returns: no regrouping, so a booking never moves when its state changes. */}
       {load.state === 'loaded' && load.bookings.length > 0 && (
-        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           {load.bookings.map((booking) => (
             <li key={booking.id}>
               <BookingCard booking={booking} now={now} onCancel={() => setCancelling(booking)} />
@@ -224,57 +227,83 @@ export function BookingsPage() {
 
 const NO_BOOKINGS: BookingHistoryItem[] = [];
 
+/**
+ * A digital ticket. Bookings carry no category or event code, so the stub uses the brand's
+ * window pattern, seeded by the event: full colour while it can still be used, grey once it's
+ * cancelled or the event has started. There is no QR code or barcode: this isn't an admission pass.
+ */
 function BookingCard({ booking, now, onCancel }: { booking: BookingHistoryItem; now: number; onCancel(): void }) {
   const headingId = `booking-${booking.id}`;
   const confirmed = booking.status === 'confirmed';
+  const started = Date.parse(booking.event.startsAt) <= now;
   return (
-    <article aria-labelledby={headingId} className="flex h-full flex-col gap-3 rounded-md border border-slate-200 bg-white p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 id={headingId} tabIndex={-1} className="text-lg font-semibold text-slate-900">
-          {booking.event.name}
-        </h2>
-        <p
-          className={`rounded-sm border px-2 text-sm font-medium ${
-            confirmed ? 'border-green-800 text-green-800' : 'border-slate-400 text-slate-700'
-          }`}
-        >
-          <span className="sr-only">Status: </span>
-          {confirmed ? 'Confirmed' : 'Cancelled'}
-        </p>
+    <article
+      aria-labelledby={headingId}
+      className={`grid h-full grid-cols-1 rounded-2xl border sm:grid-cols-[112px_auto_minmax(0,1fr)] ${
+        confirmed ? 'border-line bg-paper' : 'border-dashed border-ink-400 bg-[repeating-linear-gradient(-45deg,transparent_0_10px,rgb(140_137_166/0.1)_10px_20px)] bg-paper'
+      }`}
+    >
+      <div className="relative flex min-h-[86px] items-center overflow-hidden rounded-t-[15px] pl-4 sm:justify-center sm:rounded-l-[15px] sm:rounded-tr-none sm:pl-0">
+        <div className={`absolute inset-0 ${confirmed ? '' : 'opacity-55'}`}>
+          <EventArtwork category="other" seed={booking.eventId} palette={0} muted={!confirmed || started} />
+        </div>
+        <DateStub iso={booking.event.startsAt} withTime className="relative shadow-[0_0_0_1px_var(--color-line)]" />
       </div>
-      <div className="flex flex-col gap-1 text-slate-700">
-        <p className="font-medium text-slate-900 tabular-nums">
+      <div className="ticket-tear sm:hidden" />
+      <div className="ticket-tear-v hidden sm:block" />
+      <div className="flex min-w-0 flex-col gap-2 p-4 sm:px-5 sm:py-[18px]">
+        <div className="flex items-start justify-between gap-3">
+          <h2 id={headingId} tabIndex={-1} className="type-title text-[22px] focus:outline-none">
+            {booking.event.name}
+          </h2>
+          <p
+            className={`shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold ${
+              confirmed ? 'bg-leaf-50 text-leaf-700' : 'bg-ink-100 text-ink-600'
+            }`}
+          >
+            <span className="sr-only">Status: </span>
+            {confirmed ? 'Confirmed' : 'Cancelled'}
+          </p>
+        </div>
+        <p className="flex gap-2 font-semibold tabular-nums">
+          <Clock aria-hidden="true" className="mt-[3px] size-4 shrink-0 text-ink-500" />
           <time dateTime={booking.event.startsAt}>{formatDateTime(booking.event.startsAt)}</time>
         </p>
-        <p>{booking.event.venue}</p>
-      </div>
-      <dl className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-3">
-        <dt className="text-slate-700">Tickets</dt>
-        <dd className="text-right tabular-nums">{ticketsLabel(booking.tickets)}</dd>
-        <dt className="text-slate-700">Total paid</dt>
-        <dd className="text-right font-semibold tabular-nums">{formatPaise(booking.totalPricePaise)}</dd>
-      </dl>
-      <p className="text-sm text-slate-600 tabular-nums">
-        Booked on <time dateTime={booking.bookedAt}>{formatDateTime(booking.bookedAt)}</time>
+        <p className="flex gap-2 text-ink-600">
+          <MapPin aria-hidden="true" className="mt-[3px] size-4 shrink-0 text-ink-500" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{booking.event.venue}</span>
+        </p>
+        <dl className="mt-1 grid grid-cols-[auto_auto_1fr] gap-x-6 gap-y-0.5 border-t border-line pt-2.5 tabular-nums">
+          <dt className="row-start-1 text-sm text-ink-600">Tickets</dt>
+          <dd className="row-start-2 text-[19px] font-bold">{ticketsLabel(booking.tickets)}</dd>
+          <dt className="row-start-1 text-sm text-ink-600">Total paid</dt>
+          <dd className="row-start-2 text-[19px] font-bold">{formatPaise(booking.totalPricePaise)}</dd>
+        </dl>
+        <p className="text-sm text-ink-600 tabular-nums">
+          Booked on <time dateTime={booking.bookedAt}>{formatDateTime(booking.bookedAt)}</time>
+        </p>
         {booking.cancelledAt && (
-          <>
-            {' · '}Cancelled on <time dateTime={booking.cancelledAt}>{formatDateTime(booking.cancelledAt)}</time>
-          </>
+          <p className="text-sm text-ink-600 tabular-nums">
+            Cancelled on <time dateTime={booking.cancelledAt}>{formatDateTime(booking.cancelledAt)}</time>
+          </p>
         )}
-      </p>
-      {confirmed &&
-        (canCancel(booking, now) ? (
-          <Button
-            variant="secondary"
-            data-cancel-booking={booking.id}
-            onClick={onCancel}
-            className="mt-auto w-full sm:w-auto sm:self-end"
-          >
-            Cancel booking
-          </Button>
-        ) : (
-          <p className="mt-auto font-medium text-slate-900">Event started; can&apos;t be cancelled</p>
-        ))}
+        {confirmed &&
+          (canCancel(booking, now) ? (
+            <Button
+              variant="dangerQuiet"
+              data-cancel-booking={booking.id}
+              onClick={onCancel}
+              className="mt-auto w-full sm:w-auto sm:self-end"
+            >
+              Cancel booking
+            </Button>
+          ) : (
+            <p className="mt-auto flex items-center gap-2 font-semibold text-ink-600">
+              <Clock aria-hidden="true" className="size-4 shrink-0" />
+              Event started; can&apos;t be cancelled
+            </p>
+          ))}
+      </div>
     </article>
   );
 }

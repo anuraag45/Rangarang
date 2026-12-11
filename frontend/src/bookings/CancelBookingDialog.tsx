@@ -1,9 +1,10 @@
+import { Clock, MapPin } from 'lucide-react';
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ApiError, isOutcomeUnknown, messageFor } from '../api/client';
 import type { BookingHistoryItem, CancelledBooking } from '../api/types';
 import { formatDateTime } from '../format';
 import { useSession } from '../session/session';
-import { Button, ErrorMessage, useModalDialog } from '../ui';
+import { Button, ErrorMessage, dialogClass, useModalDialog } from '../ui';
 import { canCancel, ticketsLabel } from './eligibility';
 
 const STARTED = 'The event has already started, so this booking can no longer be cancelled.';
@@ -90,32 +91,38 @@ export function CancelBookingDialog({ booking, now, onKeep, onOutcome }: CancelB
       aria-labelledby={headingId}
       onKeyDown={onKeyDown}
       onCancel={(cancel) => cancel.preventDefault()}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-md border border-slate-300 bg-white p-0 text-slate-900 backdrop:bg-slate-900/50"
+      className={`${dialogClass} max-w-md`}
     >
-      <form onSubmit={submit} className="flex flex-col gap-4 p-5">
-        <h2 id={headingId} className="text-xl font-semibold">
-          Cancel booking
-        </h2>
-        <div className="flex flex-col gap-1">
-          <p className="font-medium">
-            Cancel {ticketsLabel(booking.tickets)} for {booking.event.name}?
-          </p>
-          <p className="tabular-nums text-slate-700">
-            <time dateTime={booking.event.startsAt}>{formatDateTime(booking.event.startsAt)}</time>
-          </p>
-          <p className="text-slate-700">{booking.event.venue}</p>
+      <form onSubmit={submit} className="flex max-h-[calc(100dvh-1rem)] flex-col">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain p-5">
+          <h2 id={headingId} className="type-display text-[30px]">
+            Cancel booking
+          </h2>
+          <div className="flex flex-col gap-1.5">
+            <p className="font-semibold [overflow-wrap:anywhere]">
+              Cancel {ticketsLabel(booking.tickets)} for {booking.event.name}?
+            </p>
+            <p className="flex gap-2 tabular-nums text-ink-600">
+              <Clock aria-hidden="true" className="mt-[3px] size-4 shrink-0 text-ink-500" />
+              <time dateTime={booking.event.startsAt}>{formatDateTime(booking.event.startsAt)}</time>
+            </p>
+            <p className="flex gap-2 text-ink-600">
+              <MapPin aria-hidden="true" className="mt-[3px] size-4 shrink-0 text-ink-500" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{booking.event.venue}</span>
+            </p>
+          </div>
+          {allowed ? (
+            <p className="text-ink-600">The tickets go back on sale. This can&apos;t be undone.</p>
+          ) : (
+            <ErrorMessage>{STARTED}</ErrorMessage>
+          )}
         </div>
-        {allowed ? (
-          <p className="text-slate-700">The tickets go back on sale. This can&apos;t be undone.</p>
-        ) : (
-          <ErrorMessage>{STARTED}</ErrorMessage>
-        )}
-        <div className="flex flex-wrap justify-end gap-3">
-          <Button ref={keepRef} type="button" variant="secondary" disabled={pending} onClick={onKeep}>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2.5 border-t border-line px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <Button ref={keepRef} type="button" variant="secondary" disabled={pending} onClick={onKeep} className="max-sm:flex-1">
             Keep booking
           </Button>
           {allowed && (
-            <Button type="submit" variant="danger" disabled={pending}>
+            <Button type="submit" variant="danger" disabled={pending} className="max-sm:flex-1">
               {pending ? 'Cancelling…' : 'Cancel booking'}
             </Button>
           )}
