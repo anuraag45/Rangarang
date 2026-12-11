@@ -1,5 +1,5 @@
 import type { ClientBase, Pool } from 'pg';
-import type { NewUser, PublicUser, UserRepository } from './auth.service.js';
+import type { NewUser, PublicUser, UserCredentials, UserRepository } from './auth.service.js';
 import { EmailAlreadyRegisteredError } from './email-already-registered.error.js';
 
 const UNIQUE_VIOLATION = '23505';
@@ -29,6 +29,16 @@ export class PostgresUserRepository implements UserRepository {
       }
       throw error;
     }
+  }
+
+  async findByEmail(email: string): Promise<UserCredentials | null> {
+    const { rows } = await this.db.query<UserCredentials>(
+      `SELECT id, role, password_hash AS "passwordHash"
+       FROM users
+       WHERE email = $1`,
+      [email],
+    );
+    return rows[0] ?? null;
   }
 }
 

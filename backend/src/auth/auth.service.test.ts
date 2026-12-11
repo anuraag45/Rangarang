@@ -4,6 +4,7 @@ import {
   type NewUser,
   type PasswordHasher,
   type PublicUser,
+  type TokenIssuer,
   type UserRepository,
 } from './auth.service.js';
 
@@ -14,16 +15,28 @@ class RecordingUserRepository implements UserRepository {
     this.created.push(user);
     return { id: String(this.created.length), name: user.name, email: user.email, role: user.role };
   }
+
+  // Registration never looks users up.
+  async findByEmail(): Promise<null> {
+    return null;
+  }
 }
 
 const fakeHasher: PasswordHasher = {
   hash: async (plainPassword) => `hashed:${plainPassword}`,
+  verify: async (plainPassword, passwordHash) => passwordHash === `hashed:${plainPassword}`,
+};
+
+const tokensNotExpected: TokenIssuer = {
+  issue: async () => {
+    throw new Error('registration must not issue tokens');
+  },
 };
 
 describe('AuthService.register', () => {
   it('saves a new user with the "user" role and the hashed password', async () => {
     const users = new RecordingUserRepository();
-    const service = new AuthService(users, fakeHasher);
+    const service = new AuthService(users, fakeHasher, tokensNotExpected);
 
     await service.register({
       name: 'Asha Rao',
@@ -43,7 +56,7 @@ describe('AuthService.register', () => {
 
   it('saves the email trimmed and lowercased', async () => {
     const users = new RecordingUserRepository();
-    const service = new AuthService(users, fakeHasher);
+    const service = new AuthService(users, fakeHasher, tokensNotExpected);
 
     await service.register({
       name: 'Asha Rao',
