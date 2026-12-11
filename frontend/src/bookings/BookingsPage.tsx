@@ -6,6 +6,7 @@ import type { BookingHistoryItem } from '../api/types';
 import { useNowUntilStarts } from '../events/bookability';
 import { EventArtwork } from '../artwork';
 import { formatDateTime, formatPaise } from '../format';
+import { useSound } from '../layout/sound';
 import { useSession } from '../session/session';
 import { Button, DateStub, ErrorMessage, StatusMessage, buttonClass } from '../ui';
 import { CancelBookingDialog, type CancelOutcome } from './CancelBookingDialog';
@@ -33,6 +34,7 @@ type FocusTarget = 'notice' | { bookingId: string };
 
 export function BookingsPage() {
   const { api } = useSession();
+  const sound = useSound();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [reloads, setReloads] = useState(0);
   /** Only the latest history request may update the page. */
@@ -40,8 +42,16 @@ export function BookingsPage() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [cancelling, setCancelling] = useState<BookingHistoryItem | null>(null);
+  const [transitionId, setTransitionId] = useState<string | null>(null);
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (transitionId === null) return;
+    // Clear the trigger even when reduced motion prevents an animation end event.
+    const timer = window.setTimeout(() => setTransitionId(null), 250);
+    return () => window.clearTimeout(timer);
+  }, [transitionId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -105,6 +115,8 @@ export function BookingsPage() {
 
     if (outcome.kind === 'cancelled') {
       // The server confirmed it, so show it at once; a failed refresh can't undo this.
+      setTransitionId(booking.id);
+      void sound.play('cancellation');
       const { cancelledAt } = outcome.booking;
       setLoad((current) =>
         current.state === 'loaded'
@@ -206,7 +218,7 @@ export function BookingsPage() {
         <ul className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           {load.bookings.map((booking) => (
             <li key={booking.id}>
-              <BookingCard booking={booking} now={now} onCancel={() => setCancelling(booking)} />
+              <BookingCard booking={booking} now={now} transitioning={booking.id === transitionId} onCancel={() => setCancelling(booking)} />
             </li>
           ))}
         </ul>
@@ -232,13 +244,16 @@ const NO_BOOKINGS: BookingHistoryItem[] = [];
  * window pattern, seeded by the event: full colour while it can still be used, grey once it's
  * cancelled or the event has started. There is no QR code or barcode: this isn't an admission pass.
  */
-function BookingCard({ booking, now, onCancel }: { booking: BookingHistoryItem; now: number; onCancel(): void }) {
+function BookingCard({ booking, now, transitioning, onCancel }: {
+  booking: BookingHistoryItem; now: number; transitioning: boolean; onCancel(): void;
+}) {
   const headingId = `booking-${booking.id}`;
   const confirmed = booking.status === 'confirmed';
   const started = Date.parse(booking.event.startsAt) <= now;
   return (
     <article
       aria-labelledby={headingId}
+      data-cancellation-transition={transitioning ? 'active' : undefined}
       className={`grid h-full grid-cols-1 rounded-2xl border sm:grid-cols-[112px_auto_minmax(0,1fr)] ${
         confirmed ? 'border-line bg-paper' : 'border-dashed border-ink-400 bg-[repeating-linear-gradient(-45deg,transparent_0_10px,rgb(140_137_166/0.1)_10px_20px)] bg-paper'
       }`}

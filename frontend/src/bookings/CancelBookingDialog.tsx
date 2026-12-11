@@ -3,6 +3,7 @@ import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ApiError, isOutcomeUnknown, messageFor } from '../api/client';
 import type { BookingHistoryItem, CancelledBooking } from '../api/types';
 import { formatDateTime } from '../format';
+import { useSound } from '../layout/sound';
 import { useSession } from '../session/session';
 import { Button, ErrorMessage, dialogClass, useModalDialog } from '../ui';
 import { canCancel, ticketsLabel } from './eligibility';
@@ -39,6 +40,7 @@ interface CancelBookingDialogProps {
 
 export function CancelBookingDialog({ booking, now, onKeep, onOutcome }: CancelBookingDialogProps) {
   const { api } = useSession();
+  const sound = useSound();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
   const submitting = useRef(false);
@@ -67,6 +69,7 @@ export function CancelBookingDialog({ booking, now, onKeep, onOutcome }: CancelB
     }
     submitting.current = true;
     setPending(true);
+    sound.prepare();
     try {
       onOutcome({ kind: 'cancelled', booking: await api.cancelBooking(booking.id) });
     } catch (failure) {

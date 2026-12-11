@@ -6,6 +6,7 @@ import type { Booking, EventSummary } from '../api/types';
 import { EventArtwork } from '../artwork';
 import { ticketsLabel } from '../bookings/eligibility';
 import { formatDateTime, formatPaise, formatSeatsLeft } from '../format';
+import { useSound } from '../layout/sound';
 import { useSession } from '../session/session';
 import { Button, ErrorMessage, Field, buttonClass, dialogClass, focusRing, useModalDialog } from '../ui';
 import { bookabilityOf } from './bookability';
@@ -51,6 +52,7 @@ function wholeNumber(text: string): number | null {
 
 export function BookingDialog({ event: initialEvent, now, refreshList, onClose }: BookingDialogProps) {
   const { api } = useSession();
+  const sound = useSound();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const ticketsRef = useRef<HTMLInputElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -133,9 +135,11 @@ export function BookingDialog({ event: initialEvent, now, refreshList, onClose }
 
     submitting.current = true;
     setPhase({ kind: 'booking' });
+    sound.prepare();
     try {
       const booking = await api.bookTickets(event.id, Number(tickets.trim()));
       setPhase({ kind: 'booked', booking });
+      void sound.play('booking');
       void refreshList();
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : null;

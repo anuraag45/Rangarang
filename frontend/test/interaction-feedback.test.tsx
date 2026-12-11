@@ -16,7 +16,7 @@ const history = { status: 200, body: [{ ...booking, cancelledAt: null, event: ev
 const cancelledHistory = { status: 200, body: [{ ...cancelled, event: eventDetails }] };
 const transition = 'data-cancellation-transition';
 
-function mockAudio() {
+function mockAudio(resumeGate?: Promise<void>) {
   const pitches: number[] = [];
   function audioParam() {
     const scheduled: number[] = [];
@@ -31,9 +31,15 @@ function mockAudio() {
   }
   const connect = (destination: unknown) => destination;
   const createContext = vi.fn(function () {
+    let state = resumeGate ? 'suspended' : 'running';
     return {
-      state: 'running', currentTime: 0, destination: {},
-      resume: vi.fn().mockResolvedValue(undefined), close: vi.fn().mockResolvedValue(undefined),
+      get state() { return state; },
+      currentTime: 0, destination: {},
+      resume: vi.fn(async () => {
+        await resumeGate;
+        state = 'running';
+      }),
+      close: vi.fn().mockResolvedValue(undefined),
       createGain: () => ({ gain: audioParam(), connect, disconnect: vi.fn() }),
       createOscillator() {
         const frequency = audioParam();
@@ -136,6 +142,29 @@ it.each(['book', 'cancel'] as const)('plays the matching %s cue once after confi
     : { status: 200, body: [{ ...cancelled, event: { ...eventDetails, venue: 'Updated venue' } }] }));
   expect(await screen.findByText(isBooking ? '5 seats left' : 'Updated venue')).toBeInTheDocument();
   expect(audio.pitches).toHaveLength(2);
+});
+
+it('confirms a booking immediately and skips its cue if audio resumes later', async () => {
+  let finishResume!: () => void;
+  const resumeGate = new Promise<void>((resolve) => { finishResume = resolve; });
+  const audio = mockAudio(resumeGate);
+  fakeBackend({
+    'GET /api/events': eventList,
+    'POST /api/events/12/book': { status: 201, body: booking },
+  });
+  const { user } = renderApp('/events');
+  await user.click(soundToggle());
+  await submit(user, 'book');
+
+  expect(await screen.findByText(/Booked 1 ticket for Indie Night Live/)).toBeVisible();
+  const context = audio.createContext.mock.results[0]!.value;
+  expect(context.resume).toHaveBeenCalled();
+  expect(context.state).toBe('suspended');
+  expect(audio.pitches).toEqual([]);
+
+  await act(async () => finishResume());
+  expect(context.state).toBe('running');
+  expect(audio.pitches).toEqual([]);
 });
 
 it.each([

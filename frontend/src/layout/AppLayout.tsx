@@ -1,7 +1,8 @@
-import { List, LogOut, Settings2, Ticket, type LucideIcon } from 'lucide-react';
+import { List, LogOut, Settings2, Ticket, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { useSession } from '../session/session';
 import { Button, Wordmark, focusRing } from '../ui';
+import { SoundProvider, useSound } from './sound';
 
 /**
  * One navigation landmark at every width. On phones the same <nav> is fixed to the bottom of
@@ -38,7 +39,7 @@ export function AppLayout() {
     );
   }
 
-  return (
+  const layout = (
     <div className="min-h-dvh pb-24 md:pb-0">
       <a
         href="#main"
@@ -47,7 +48,7 @@ export function AppLayout() {
         Skip to content
       </a>
       <header className="border-b border-line bg-paper">
-        <div className="mx-auto flex h-[60px] max-w-[1280px] items-center gap-3 px-4 md:h-[68px] md:gap-10 md:px-8">
+        <div className="mx-auto flex h-[60px] max-w-[1280px] items-center gap-2 px-4 md:h-[68px] md:gap-4 md:px-8">
           <Link to="/events" aria-label="Rangarang, upcoming events" className={`rounded-md ${focusRing}`}>
             <Wordmark />
           </Link>
@@ -67,9 +68,10 @@ export function AppLayout() {
               </NavItem>
             )}
           </nav>
+          <SoundToggle />
           <Button
             variant="secondary"
-            className="ml-auto border-line px-3 md:px-4"
+            className="border-line px-3 md:px-4"
             onClick={() => {
               signOut();
               navigate('/login', { replace: true });
@@ -84,5 +86,18 @@ export function AppLayout() {
         <Outlet />
       </main>
     </div>
+  );
+  return <SoundProvider>{layout}</SoundProvider>;
+}
+
+function SoundToggle() {
+  const sound = useSound();
+  const Icon = sound.enabled ? Volume2 : VolumeX;
+  return (
+    <Button type="button" variant="secondary" aria-pressed={sound.enabled} onClick={sound.toggle}
+      className="ml-auto min-w-11 gap-1 border-line px-2 aria-pressed:bg-page md:px-3">
+      <Icon aria-hidden="true" className="size-4 shrink-0" />
+      <span className="sr-only min-[400px]:not-sr-only">Sound</span>
+    </Button>
   );
 }
