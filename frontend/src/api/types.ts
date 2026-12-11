@@ -25,6 +25,19 @@ export interface EventSearchQuery {
   maxPricePaise?: string;
 }
 
+/** A booking as POST /api/events/:id/book returns it. totalPricePaise is a bigint as decimal text. */
+export interface Booking {
+  id: string;
+  userId: string;
+  eventId: string;
+  tickets: number;
+  unitPricePaise: number;
+  totalPricePaise: string;
+  status: 'confirmed' | 'cancelled';
+  /** UTC ISO 8601. */
+  bookedAt: string;
+}
+
 /** The account POST /api/auth/register creates. It carries no token. */
 export interface PublicUser {
   id: string;

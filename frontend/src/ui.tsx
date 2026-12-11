@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref } from 'react';
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900';
@@ -9,7 +9,7 @@ export function Button({
   variant = 'primary',
   className = '',
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary'; ref?: Ref<HTMLButtonElement> }) {
   const look =
     variant === 'primary'
       ? 'bg-slate-900 text-white hover:bg-slate-700 disabled:bg-slate-500'
@@ -26,7 +26,7 @@ export function Field({
   label,
   error,
   ...input
-}: { label: string; error?: string } & InputHTMLAttributes<HTMLInputElement>) {
+}: { label: string; error?: string; ref?: Ref<HTMLInputElement> } & InputHTMLAttributes<HTMLInputElement>) {
   const id = input.id ?? input.name;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [input['aria-describedby'], errorId].filter(Boolean).join(' ') || undefined;

@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { messageFor } from '../api/client';
 import type { EventSummary } from '../api/types';
 import { formatDateTime, formatPaise, formatSeatsLeft } from '../format';
 import { useSession } from '../session/session';
 import { Button, ErrorMessage } from '../ui';
+import { BookingDialog } from './BookingDialog';
+import { bookabilityOf, useNowUntilStarts } from './bookability';
 import { EventFilters, filterInputId } from './EventFilters';
 import {
   FILTER_FIELDS,
@@ -48,6 +50,13 @@ export function EventsPage() {
 
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [reloads, setReloads] = useState(0);
+  /** Only the latest list request may update the page. */
+  const latestRequest = useRef(0);
+
+  const fetchActiveList = useCallback(
+    (signal?: AbortSignal) => (filtered ? api.searchEvents(query, { signal }) : api.listEvents({ signal })),
+    [api, query, filtered],
+  );
 
   useEffect(() => {
     if (!urlValid) {
@@ -58,13 +67,54 @@ export function EventsPage() {
     // response, or its error, can never replace newer results.
     const controller = new AbortController();
     const { signal } = controller;
+    const request = ++latestRequest.current;
     setLoad({ state: 'loading' });
-    (filtered ? api.searchEvents(query, { signal }) : api.listEvents({ signal })).then(
-      (events) => !signal.aborted && setLoad({ state: 'loaded', events }),
-      (failure: unknown) => !signal.aborted && setLoad({ state: 'failed', message: messageFor(failure) }),
+    fetchActiveList(signal).then(
+      (events) => !signal.aborted && request === latestRequest.current && setLoad({ state: 'loaded', events }),
+      (failure: unknown) =>
+        !signal.aborted &&
+        request === latestRequest.current &&
+        setLoad({ state: 'failed', message: messageFor(failure) }),
     );
     return () => controller.abort();
-  }, [api, query, filtered, urlValid, reloads]);
+  }, [fetchActiveList, urlValid, reloads]);
+
+  /**
+   * Re-fetches the active list (same URL and filters) without a loading state, so the
+   * cards stay visible. Resolves to the fresh events, or null if the request failed.
+   */
+  const refreshList = useCallback(async (): Promise<EventSummary[] | null> => {
+    if (!urlValid) return null;
+    const request = ++latestRequest.current;
+    try {
+      const events = await fetchActiveList();
+      if (request === latestRequest.current) setLoad({ state: 'loaded', events });
+      return events;
+    } catch {
+      return null;
+    }
+  }, [fetchActiveList, urlValid]);
+
+  const events = load.state === 'loaded' ? load.events : NO_EVENTS;
+  const now = useNowUntilStarts(events);
+
+  const [booking, setBooking] = useState<EventSummary | null>(null);
+  const [returnFocusTo, setReturnFocusTo] = useState<string | null>(null);
+
+  // After the dialog closes: back to its Book button, or to the card or page heading
+  // if that button is now disabled or gone.
+  useEffect(() => {
+    if (returnFocusTo === null || booking !== null) return;
+    const button = document.querySelector<HTMLButtonElement>(`button[data-book-event="${returnFocusTo}"]`);
+    if (button && !button.disabled) button.focus();
+    else (document.getElementById(`event-${returnFocusTo}`) ?? document.getElementById('events-heading'))?.focus();
+    setReturnFocusTo(null);
+  }, [returnFocusTo, booking, load]);
+
+  function closeBooking() {
+    if (booking) setReturnFocusTo(booking.id);
+    setBooking(null);
+  }
 
   function apply() {
     const { errors: draftErrors } = toSearchQuery(draft);
@@ -93,7 +143,9 @@ export function EventsPage() {
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-semibold text-slate-900">Upcoming events</h1>
+        <h1 id="events-heading" tabIndex={-1} className="text-2xl font-semibold text-slate-900">
+          Upcoming events
+        </h1>
         {load.state === 'loaded' && load.events.length > 0 && (
           <p role="status" className="text-slate-700">
             {countLabel(load.events.length, filtered)}
@@ -141,27 +193,35 @@ export function EventsPage() {
             <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {load.events.map((event) => (
                 <li key={event.id}>
-                  <EventCard event={event} />
+                  <EventCard event={event} now={now} onBook={() => setBooking(event)} />
                 </li>
               ))}
             </ul>
           )}
         </div>
       </div>
+
+      {booking && (
+        <BookingDialog key={booking.id} event={booking} now={now} refreshList={refreshList} onClose={closeBooking} />
+      )}
     </section>
   );
 }
+
+const NO_EVENTS: EventSummary[] = [];
 
 function countLabel(count: number, filtered: boolean): string {
   const noun = filtered ? 'matching event' : 'upcoming event';
   return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
 }
 
-function EventCard({ event }: { event: EventSummary }) {
+function EventCard({ event, now, onBook }: { event: EventSummary; now: number; onBook(): void }) {
   const soldOut = event.seatsAvailable === 0;
+  const bookability = bookabilityOf(event, now);
+  const reasonId = `event-${event.id}-reason`;
   return (
     <article aria-labelledby={`event-${event.id}`} className="flex h-full flex-col gap-3 rounded-md border border-slate-200 bg-white p-4">
-      <h2 id={`event-${event.id}`} className="text-lg font-semibold text-slate-900">
+      <h2 id={`event-${event.id}`} tabIndex={-1} className="text-lg font-semibold text-slate-900">
         {event.name}
       </h2>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-slate-700">
@@ -179,10 +239,27 @@ function EventCard({ event }: { event: EventSummary }) {
           <span className="sr-only">Price per ticket: </span>
           {formatPaise(event.ticketPricePaise)}
         </p>
-        <p className={`tabular-nums ${soldOut ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>
+        <p
+          id={bookability === 'soldOut' ? reasonId : undefined}
+          className={`tabular-nums ${soldOut ? 'font-semibold text-slate-900' : 'text-slate-700'}`}
+        >
           {formatSeatsLeft(event.seatsAvailable)}
         </p>
       </div>
+      {bookability === 'started' && (
+        <p id={reasonId} className="font-medium text-slate-900">
+          This event has started
+        </p>
+      )}
+      <Button
+        data-book-event={event.id}
+        disabled={bookability !== 'open'}
+        aria-describedby={bookability === 'open' ? undefined : reasonId}
+        onClick={onBook}
+        className="w-full sm:w-auto sm:self-end"
+      >
+        Book
+      </Button>
     </article>
   );
 }

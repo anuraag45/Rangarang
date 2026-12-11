@@ -1,4 +1,4 @@
-import type { Credentials, EventSearchQuery, EventSummary, PublicUser, Registration } from './types';
+import type { Booking, Credentials, EventSearchQuery, EventSummary, PublicUser, Registration } from './types';
 
 const GENERIC_MESSAGE = 'Something went wrong. Try again.';
 
@@ -20,6 +20,14 @@ export class NetworkError extends Error {
     super(GENERIC_MESSAGE);
     this.name = 'NetworkError';
   }
+}
+
+/**
+ * True when a write may or may not have happened: no response arrived, or the server
+ * failed unexpectedly. Such a request must not be repeated automatically.
+ */
+export function isOutcomeUnknown(error: unknown): boolean {
+  return error instanceof NetworkError || (error instanceof ApiError && error.status >= 500);
 }
 
 /** The message to show for any failed request. */
@@ -103,6 +111,11 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
       );
       return request<EventSummary[]>('GET', `/api/events/search?${params}`, { auth: true, signal });
     },
+    bookTickets: (eventId: string, tickets: number) =>
+      request<Booking>('POST', `/api/events/${encodeURIComponent(eventId)}/book`, {
+        body: { tickets },
+        auth: true,
+      }),
   };
 }
 
