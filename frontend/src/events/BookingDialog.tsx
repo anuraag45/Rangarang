@@ -5,6 +5,7 @@ import { ApiError, isOutcomeUnknown, messageFor } from '../api/client';
 import type { Booking, EventSummary } from '../api/types';
 import { EventArtwork } from '../artwork';
 import { ticketsLabel } from '../bookings/eligibility';
+import { useBookingRecovery } from '../bookings/recovery';
 import { formatDateTime, formatPaise, formatSeatsLeft } from '../format';
 import { useSound } from '../layout/sound';
 import { useSession } from '../session/session';
@@ -21,6 +22,8 @@ type Phase =
   | { kind: 'booked'; booking: Booking }
   /** No further attempt is allowed from this dialog. */
   | { kind: 'stopped'; notice: string; checkBookings?: boolean };
+
+const UNKNOWN_PHASE = { kind: 'stopped', notice: OUTCOME_UNKNOWN, checkBookings: true } as const;
 
 interface BookingDialogProps {
   event: EventSummary;
@@ -52,6 +55,7 @@ function wholeNumber(text: string): number | null {
 
 export function BookingDialog({ event: initialEvent, now, refreshList, onClose }: BookingDialogProps) {
   const { api } = useSession();
+  const { pending, flag } = useBookingRecovery();
   const sound = useSound();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const ticketsRef = useRef<HTMLInputElement>(null);
@@ -60,7 +64,8 @@ export function BookingDialog({ event: initialEvent, now, refreshList, onClose }
   const [event, setEvent] = useState(initialEvent);
   const [tickets, setTickets] = useState('1');
   const [fieldError, setFieldError] = useState<string | null>(null);
-  const [phase, setPhase] = useState<Phase>({ kind: 'choosing' });
+  const [localPhase, setPhase] = useState<Phase>({ kind: 'choosing' });
+  const phase = localPhase.kind === 'choosing' && pending.has(event.id) ? UNKNOWN_PHASE : localPhase;
 
   useModalDialog(dialogRef, () => {
     ticketsRef.current?.focus();
@@ -153,7 +158,8 @@ export function BookingDialog({ event: initialEvent, now, refreshList, onClose }
         void refreshList();
       } else if (isOutcomeUnknown(failure)) {
         // Never resend: the first request may have booked the seats.
-        setPhase({ kind: 'stopped', notice: OUTCOME_UNKNOWN, checkBookings: true });
+        flag(event.id);
+        setPhase(UNKNOWN_PHASE);
         void refreshList();
       } else if (code === 'VALIDATION_FAILED') {
         setFieldError(messageFor(failure));

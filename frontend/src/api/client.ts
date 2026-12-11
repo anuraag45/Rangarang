@@ -147,7 +147,10 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
     addSeats: (eventId: string, seats: number) =>
       request<EventSummary>('POST', `${eventPath(eventId)}/add-seats`, { body: { seats }, auth: true }),
     cancelBooking: (bookingId: string) =>
-      request<CancelledBooking>('POST', `/api/bookings/${encodeURIComponent(bookingId)}/cancel`, { auth: true }),
+      request<CancelledBooking>('POST', `/api/bookings/${encodeURIComponent(bookingId)}/cancel`, {
+        auth: true,
+        unknownOutcomeOnBodyFailure: true,
+      }),
   };
 }
 

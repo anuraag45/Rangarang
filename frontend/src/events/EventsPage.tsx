@@ -1,12 +1,13 @@
 import { Armchair, Clock, MapPin, Music, Presentation, Mic, Drama, Shapes, Trophy, type LucideIcon } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { messageFor } from '../api/client';
 import type { EventSummary } from '../api/types';
 import { EventArtwork, artworkKind, type ArtworkKind } from '../artwork';
+import { useBookingRecovery } from '../bookings/recovery';
 import { formatDateTime, formatPaise, formatSeatsLeft } from '../format';
 import { useSession } from '../session/session';
-import { Button, DateStub, ErrorMessage } from '../ui';
+import { Button, DateStub, ErrorMessage, linkClass } from '../ui';
 import { BookingDialog } from './BookingDialog';
 import { bookabilityOf, useNowUntilStarts } from './bookability';
 import { ADVANCED_FILTERS, EventFilters, filterInputId } from './EventFilters';
@@ -33,6 +34,7 @@ const hasAdvancedError = (errors: FilterErrors) => ADVANCED_FILTERS.some((field)
 
 export function EventsPage() {
   const { api } = useSession();
+  const { pending, checkedThrough, acknowledge } = useBookingRecovery();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // The URL is the applied search. Direct links, reloads and Back/Forward all start here.
@@ -130,6 +132,11 @@ export function EventsPage() {
     setBooking(null);
   }
 
+  const acknowledgeBooking = useCallback((eventId: string) => {
+    acknowledge(eventId);
+    setReturnFocusTo(eventId);
+  }, [acknowledge]);
+
   function apply() {
     const { errors: draftErrors } = toSearchQuery(draft);
     setErrors(draftErrors);
@@ -222,11 +229,21 @@ export function EventsPage() {
 
         {load.state === 'loaded' && load.events.length > 0 && (
           <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-x-6 md:gap-y-5 lg:grid-cols-3">
-            {load.events.map((event) => (
-              <li key={event.id}>
-                <EventCard event={event} now={now} onBook={setBooking} />
-              </li>
-            ))}
+            {load.events.map((event) => {
+              const flaggedAt = pending.get(event.id);
+              const recovery = flaggedAt === undefined ? undefined : flaggedAt <= checkedThrough ? 'checked' : 'pending';
+              return (
+                <li key={event.id}>
+                  <EventCard
+                    event={event}
+                    now={now}
+                    onBook={setBooking}
+                    onAcknowledge={acknowledgeBooking}
+                    recovery={recovery}
+                  />
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -262,10 +279,14 @@ const EventCard = memo(function EventCard({
   event,
   now,
   onBook,
+  onAcknowledge,
+  recovery,
 }: {
   event: EventSummary;
   now: number;
   onBook(event: EventSummary): void;
+  onAcknowledge(eventId: string): void;
+  recovery: 'pending' | 'checked' | undefined;
 }) {
   const soldOut = event.seatsAvailable === 0;
   const bookability = bookabilityOf(event, now);
@@ -325,16 +346,27 @@ const EventCard = memo(function EventCard({
             </p>
           )}
         </div>
-        <Button
-          data-book-event={event.id}
-          disabled={bookability !== 'open'}
-          aria-describedby={bookability === 'open' ? undefined : reasonId}
-          onClick={() => onBook(event)}
-          className="ml-auto min-h-12 min-w-[104px] text-[17px] max-[359px]:w-full"
-        >
-          Book
-        </Button>
+        {!recovery && (
+          <Button
+            data-book-event={event.id}
+            disabled={bookability !== 'open'}
+            aria-describedby={bookability === 'open' ? undefined : reasonId}
+            onClick={() => onBook(event)}
+            className="ml-auto min-h-12 min-w-[104px] text-[17px] max-[359px]:w-full"
+          >
+            Book
+          </Button>
+        )}
       </div>
+      {recovery && (
+        <div className="flex flex-col items-start gap-2 px-4 pb-4">
+          <p className="text-haldi-800">Your booking may have gone through. Check My Bookings before booking again.</p>
+          <Link to="/bookings" className={linkClass}>View My Bookings</Link>
+          {recovery === 'checked' && (
+            <Button type="button" variant="secondary" onClick={() => onAcknowledge(event.id)}>I checked My Bookings</Button>
+          )}
+        </div>
+      )}
     </article>
   );
 });

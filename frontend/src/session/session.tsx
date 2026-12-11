@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { createApiClient, type ApiClient } from '../api/client';
+import { BookingRecoveryProvider } from '../bookings/recovery';
 import { clearStoredToken, readStoredToken, roleOf, storeToken, type Role } from './token-storage';
 
 interface Session {
@@ -43,7 +44,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () => ({ signedIn: token !== null, role: token ? roleOf(token) : null, expired, signIn, signOut, api }),
     [token, expired, signIn, signOut, api],
   );
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return (
+    <SessionContext.Provider value={value}>
+      <BookingRecoveryProvider key={token}>{children}</BookingRecoveryProvider>
+    </SessionContext.Provider>
+  );
 }
 
 export function useSession(): Session {

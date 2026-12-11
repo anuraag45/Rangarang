@@ -11,6 +11,7 @@ import { useSession } from '../session/session';
 import { Button, DateStub, ErrorMessage, StatusMessage, buttonClass } from '../ui';
 import { CancelBookingDialog, type CancelOutcome } from './CancelBookingDialog';
 import { canCancel, ticketsLabel } from './eligibility';
+import { useBookingRecovery } from './recovery';
 
 type Load =
   | { state: 'loading' }
@@ -34,6 +35,7 @@ type FocusTarget = 'notice' | { bookingId: string };
 
 export function BookingsPage() {
   const { api } = useSession();
+  const { beginHistoryLoad } = useBookingRecovery();
   const sound = useSound();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [reloads, setReloads] = useState(0);
@@ -57,28 +59,40 @@ export function BookingsPage() {
     const controller = new AbortController();
     const { signal } = controller;
     const request = ++latestRequest.current;
+    const markLoaded = beginHistoryLoad();
     setLoad({ state: 'loading' });
     api.listMyBookings({ signal }).then(
-      (bookings) => !signal.aborted && request === latestRequest.current && setLoad({ state: 'loaded', bookings }),
+      (bookings) => {
+        if (signal.aborted || request !== latestRequest.current) return;
+        setLoad({ state: 'loaded', bookings });
+        markLoaded();
+      },
       (failure: unknown) =>
         !signal.aborted &&
         request === latestRequest.current &&
         setLoad({ state: 'failed', message: messageFor(failure) }),
     );
-    return () => controller.abort();
-  }, [api, reloads]);
+    return () => {
+      controller.abort();
+      ++latestRequest.current;
+    };
+  }, [api, beginHistoryLoad, reloads]);
 
   /** Re-fetches history while keeping the current list on screen. Resolves to true on success. */
   const refreshHistory = useCallback(async (): Promise<boolean> => {
     const request = ++latestRequest.current;
+    const markLoaded = beginHistoryLoad();
     try {
       const bookings = await api.listMyBookings();
-      if (request === latestRequest.current) setLoad({ state: 'loaded', bookings });
+      if (request === latestRequest.current) {
+        setLoad({ state: 'loaded', bookings });
+        markLoaded();
+      }
       return true;
     } catch {
       return false;
     }
-  }, [api]);
+  }, [api, beginHistoryLoad]);
 
   const bookings = load.state === 'loaded' ? load.bookings : NO_BOOKINGS;
   const now = useNowUntilStarts(bookings.filter((booking) => booking.status === 'confirmed').map((booking) => booking.event));
