@@ -1,4 +1,4 @@
-import type { Credentials, EventSummary, PublicUser, Registration } from './types';
+import type { Credentials, EventSearchQuery, EventSummary, PublicUser, Registration } from './types';
 
 const GENERIC_MESSAGE = 'Something went wrong. Try again.';
 
@@ -49,8 +49,17 @@ export interface ApiClientOptions {
   onUnauthenticated: () => void;
 }
 
+/** Lets the caller cancel a request it no longer needs, e.g. a superseded search. */
+export interface RequestOptions {
+  signal?: AbortSignal;
+}
+
 export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) {
-  async function request<T>(method: string, path: string, options: { body?: unknown; auth: boolean }): Promise<T> {
+  async function request<T>(
+    method: string,
+    path: string,
+    options: { body?: unknown; auth: boolean; signal?: AbortSignal },
+  ): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
     if (options.auth && token) headers.Authorization = `Bearer ${token}`;
@@ -61,8 +70,11 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
         method,
         headers,
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        signal: options.signal,
       });
-    } catch {
+    } catch (failure) {
+      // A cancelled request is not a network failure; let the caller recognise it.
+      if (options.signal?.aborted) throw failure;
       throw new NetworkError();
     }
 
@@ -83,7 +95,14 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
     login: async (credentials: Credentials) =>
       (await request<{ accessToken: string }>('POST', '/api/auth/login', { body: credentials, auth: false }))
         .accessToken,
-    listEvents: () => request<EventSummary[]>('GET', '/api/events', { auth: true }),
+    listEvents: ({ signal }: RequestOptions = {}) =>
+      request<EventSummary[]>('GET', '/api/events', { auth: true, signal }),
+    searchEvents: (query: EventSearchQuery, { signal }: RequestOptions = {}) => {
+      const params = new URLSearchParams(
+        Object.entries(query).filter((entry): entry is [string, string] => entry[1] !== undefined),
+      );
+      return request<EventSummary[]>('GET', `/api/events/search?${params}`, { auth: true, signal });
+    },
   };
 }
 

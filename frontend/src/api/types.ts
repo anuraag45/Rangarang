@@ -11,6 +11,20 @@ export interface EventSummary {
   seatsAvailable: number;
 }
 
+/** Query parameters of GET /api/events/search, already in the API's format. */
+export interface EventSearchQuery {
+  name?: string;
+  venue?: string;
+  category?: string;
+  /** ISO 8601 instant, inclusive. */
+  from?: string;
+  /** ISO 8601 instant, inclusive. */
+  to?: string;
+  /** Whole paise, as decimal text. */
+  minPricePaise?: string;
+  maxPricePaise?: string;
+}
+
 /** The account POST /api/auth/register creates. It carries no token. */
 export interface PublicUser {
   id: string;

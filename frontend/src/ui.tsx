@@ -22,18 +22,33 @@ export function Button({
   );
 }
 
-export function Field({ label, ...input }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
+export function Field({
+  label,
+  error,
+  ...input
+}: { label: string; error?: string } & InputHTMLAttributes<HTMLInputElement>) {
   const id = input.id ?? input.name;
+  const errorId = error ? `${id}-error` : undefined;
+  const describedBy = [input['aria-describedby'], errorId].filter(Boolean).join(' ') || undefined;
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1">
       <label htmlFor={id} className="font-medium text-slate-900">
         {label}
       </label>
       <input
         id={id}
-        className={`min-h-11 rounded-md border border-slate-300 bg-white px-3 text-slate-900 ${focusRing}`}
+        className={`min-h-11 w-full min-w-0 rounded-md border bg-white px-3 text-slate-900 ${
+          error ? 'border-red-700' : 'border-slate-300'
+        } ${focusRing}`}
         {...input}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
       />
+      {error && (
+        <p id={errorId} className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
