@@ -1,3 +1,5 @@
+import { bookingReference, ticketQrPayload } from './ticket-identifier.js';
+
 export type BookingStatus = 'confirmed' | 'cancelled';
 
 /** A booking as clients see it. totalPricePaise is a decimal string, because it is a bigint. */
@@ -66,8 +68,8 @@ export class BookingService {
     return {
       ...details,
       status,
-      reference: `RR-${id}`,
-      qrPayload: status === 'confirmed' && qrId ? `rangarang:ticket:v1:${qrId}` : null,
+      reference: bookingReference(id),
+      qrPayload: status === 'confirmed' && qrId ? ticketQrPayload(qrId) : null,
     };
   }
 

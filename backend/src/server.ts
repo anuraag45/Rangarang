@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { createApp } from './app.js';
 import { PostgresUserRepository } from './auth/postgres-user.repository.js';
 import { PostgresBookingRepository } from './bookings/postgres-booking.repository.js';
+import { PostgresCheckInRepository } from './check-ins/postgres-check-in.repository.js';
 import { PostgresEventRepository } from './events/postgres-event.repository.js';
 
 export interface ServerOptions {
@@ -22,7 +23,7 @@ export interface RunningServer {
 /** Fails fast with a clear message instead of answering requests with 500s. */
 async function assertSchemaReady(pool: Pool): Promise<void> {
   const { rows } = await pool.query<{ ready: boolean }>(
-    `SELECT EXISTS (
+    `SELECT to_regclass('public.booking_check_ins') IS NOT NULL AND EXISTS (
        SELECT 1 FROM information_schema.columns
        WHERE table_schema = 'public' AND table_name = 'bookings' AND column_name = 'ticket_qr_id'
      ) AND (
@@ -57,6 +58,7 @@ export async function startServer({ pool, port, jwtSecret }: ServerOptions): Pro
     users: new PostgresUserRepository(pool),
     events: new PostgresEventRepository(pool),
     bookings: new PostgresBookingRepository(pool),
+    checkIns: new PostgresCheckInRepository(pool),
     jwtSecret,
   });
   const server = await listen(app, port);

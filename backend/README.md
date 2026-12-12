@@ -99,6 +99,17 @@ The display reference is `RR-<booking id>`. The QR payload has the format `ranga
 
 In My Bookings, **View ticket** opens `/bookings/:id/ticket`. Confirmed tickets can be printed in the browser or saved as standalone HTML with the QR embedded. The browser generates the QR locally without a network request.
 
+## Organizer check-in API
+
+Both requests require a signed-in admin and return private, non-cacheable responses. Send the booking reference or QR in the request body to keep QR identifiers out of URLs.
+
+| Request | Body | Result |
+| --- | --- | --- |
+| `POST /api/admin/check-ins/lookup` | `{ "identifier": "RR-42" }` or a Rangarang QR payload | `200` with booking reference, event, ticket quantity, live booking status and attendance if recorded |
+| `POST /api/admin/check-ins` | `{ "reference": "RR-42" }` | `201` with `checked_in`, or `409` with `already_checked_in` or `cancelled` and the live ticket details |
+
+Both requests return `400` for malformed identifiers and `404` for unknown tickets. Attendance lives in `booking_check_ins`, with one row per booking. The server records the entire booking quantity, the database timestamp and the admin from the access token. Confirmation locks the booking before checking its status, matching cancellation's lock order. A later owner cancellation follows the existing rules and keeps the attendance record visible to admins.
+
 ## Commands
 
 | Command | What it does |
