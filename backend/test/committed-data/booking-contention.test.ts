@@ -149,4 +149,26 @@ describe('booking through the connection pool', () => {
     expect(await committedState(eventId)).toEqual({ bookings: 1, seatsAvailable: 10 });
     expect((await readBookingRow(observer, booking.id))?.status).toBe('cancelled');
   });
+
+  it('issues one stable identifier per booking when ticket requests arrive concurrently', async () => {
+    const app = buildTestApp(pool);
+    const owner = await newUserSession(app);
+    userIds.push(owner.id);
+    const eventId = await insertCommittedEvent(10);
+    const first = await bookTickets(app, owner, eventId, 2);
+    const second = await bookTickets(app, owner, eventId, 3);
+
+    const ids = [first.id, second.id, first.id, second.id, first.id, second.id];
+    const responses = await Promise.all(ids.map((id) => request(app)
+      .get(`/api/bookings/${id}/ticket`).auth(owner.accessToken, { type: 'bearer' })));
+    for (const [index, response] of responses.entries()) {
+      expect(response.status).toBe(200);
+      expect(response.body.reference).toBe(`RR-${ids[index]}`);
+      expect(response.body.qrPayload).toBe(responses[index % 2]?.body.qrPayload);
+    }
+    expect(responses[0]?.body.qrPayload).toMatch(/^rangarang:ticket:v1:/);
+    expect(responses[1]?.body.qrPayload).toMatch(/^rangarang:ticket:v1:/);
+    expect(responses[0]?.body.qrPayload).not.toEqual(responses[1]?.body.qrPayload);
+    expect(await committedState(eventId)).toEqual({ bookings: 2, seatsAvailable: 5 });
+  });
 });
