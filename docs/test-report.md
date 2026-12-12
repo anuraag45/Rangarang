@@ -115,7 +115,7 @@ Chromium 149.0.7827.55 used the production frontend build, the real Express API 
 
 [Event details](screenshots/13-event-details.png) · [Desktop waitlist](screenshots/14-my-waitlist.png) · [Mobile waitlist](screenshots/15-mobile-waitlist.png) · [Digital ticket](screenshots/16-digital-ticket.png) · [Organizer check-in](screenshots/17-organizer-check-in.png). All screenshots use disposable local data.
 
-### Production gate and submission
+### Pre-release production gate
 
 [Vercel frontend](https://rangarangg.vercel.app/) and [Render API](https://rangarang-demo-backend.onrender.com/) answered over HTTPS. Existing frontend deep links served HTML and an unauthenticated request to `/api/events` returned HTTP 401. The public `/waitlist` and `/api/waitlist` routes returned HTTP 404. The deployed Git revisions and Vercel project settings could not be verified.
 
@@ -140,7 +140,8 @@ The Render release commit contains the exact approved backend tree. The service 
 - Each public host returned HTTPS JSON HTTP 401 across 16 protected event, admin, booking, cancellation, ticket, check-in and waitlist endpoints. Empty registration and login requests returned HTTP 400 on both hosts.
 - Desktop and mobile Chromium opened nine protected SPA deep links, loaded the approved bundle, rendered sign-in and registration, and preserved the intended event through the authentication routes.
 - The preview CLI created a temporary automation bypass credential. It was revoked and Vercel Authentication remained enabled.
-- The live smoke run used signed-out requests and wrote no application records. Successful signed-in flows, booking and cancellation, QR decoding and scanner admission were exercised against isolated PostgreSQL in the full regression above. Signed-in production verification remains open.
+- In production, an existing demo attendee signed in, filtered events by name, opened a shareable event details page and checked its venue map and cancellation policy, and opened and dismissed the booking dialog. My Bookings loaded three existing rows, a cancelled ticket displayed as invalid without a QR or print and download controls, and the empty waitlist loaded and refreshed. The organizer screen denied access to the attendee.
+- Production checks wrote no application records. Production had no previously issued confirmed QR identifiers at the time of the check. Successful booking and cancellation, QR decoding and scanner admission were exercised against isolated PostgreSQL in the full regression above. The signed-in organizer screen remains to be checked.
 
 [Live frontend](https://rangarangg.vercel.app/) · [Live backend](https://rangarang-demo-backend.onrender.com/) · [Frontend deployment](https://vercel.com/anuraag45s-projects/rangarang/3xqs3n9wZRWnab8SzDd2669bRtuB)
 
