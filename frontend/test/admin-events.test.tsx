@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { deferredReply, fakeBackend } from './support/fake-backend';
 import { renderApp } from './support/render-app';
@@ -155,6 +155,33 @@ describe('admin event management', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'New event' })).toBeInTheDocument();
       expect(backend.requestsTo('/api/events').filter((request) => request.method === 'POST')).toHaveLength(1);
     });
+
+    it('validates the optional end time, then submits trimmed metadata', async () => {
+      signInAsAdmin();
+      const backend = fakeBackend({
+        'POST /api/events': { status: 201, body: indieNight },
+        'GET /api/events': { status: 200, body: [indieNight] },
+      });
+      const { user } = renderApp('/admin/events/new');
+      await fillNewEvent(user);
+      const end = screen.getByLabelText('End date and time');
+      const create = screen.getByRole('button', { name: 'Create event' });
+      fireEvent.change(end, { target: { value: '2030-04-02T10:00' } });
+      await user.click(create);
+      expect(end).toHaveAccessibleDescription('End date and time must be later than the start.');
+      expect(end).toHaveFocus();
+      expect(backend.requests.filter(({ method }) => method === 'POST')).toHaveLength(0);
+
+      fireEvent.change(end, { target: { value: '2030-04-02T12:15' } });
+      fireEvent.change(screen.getByLabelText('Description'), { target: { value: '  Talks\nWorkshops  ' } });
+      await user.type(screen.getByLabelText('Accessibility information'), '  Step-free entrance  ');
+      await user.click(create);
+      expect(await screen.findByRole('heading', { name: 'Manage events' })).toBeInTheDocument();
+      expect(backend.requests.find(({ method }) => method === 'POST')?.body).toMatchObject({
+        description: 'Talks\nWorkshops', accessibilityInfo: 'Step-free entrance',
+        endsAt: new Date(2030, 3, 2, 12, 15).toISOString(),
+      });
+    });
   });
 
   describe('editing an event', () => {
@@ -162,11 +189,8 @@ describe('admin event management', () => {
       signInAsAdmin();
       const updated = { ...indieNight, name: 'Indie Night Live: Encore', ticketPricePaise: 159950 };
       const backend = fakeBackend({
-        // The API has no single-event GET, so the edit page finds the event in the upcoming list.
-        'GET /api/events': [
-          { status: 200, body: [indieNight, jazzEvening] },
-          { status: 200, body: [updated, jazzEvening] },
-        ],
+        'GET /api/events/12': { status: 200, body: { ...indieNight, description: null, endsAt: null, accessibilityInfo: null } },
+        'GET /api/events': { status: 200, body: [updated, jazzEvening] },
         'PUT /api/events/12': { status: 200, body: updated },
       });
       // Opened directly, as after a reload or from a bookmarked link.
@@ -202,6 +226,63 @@ describe('admin event management', () => {
         startsAt: indieNight.startsAt,
         ticketPricePaise: 159950,
       });
+    });
+
+    it('loads current metadata by ID and sends null for fields the admin clears', async () => {
+      signInAsAdmin();
+      const endsAt = '2030-03-15T16:00:12.345Z';
+      const backend = fakeBackend({
+        'GET /api/events/12': { status: 200, body: {
+          ...indieNight, description: 'Two sets', endsAt, accessibilityInfo: 'Accessible parking',
+        } },
+        'GET /api/events': { status: 200, body: [indieNight] },
+        'PUT /api/events/12': { status: 200, body: indieNight },
+      });
+      const { user } = renderApp('/admin/events/12/edit');
+      const description = await screen.findByLabelText('Description');
+      const end = screen.getByLabelText('End date and time');
+      const accessibility = screen.getByLabelText('Accessibility information');
+      expect(description).toHaveValue('Two sets');
+      expect(end).toHaveValue(localInputValue(endsAt));
+      expect(accessibility).toHaveValue('Accessible parking');
+      expect(backend.requestsTo('/api/events')).toHaveLength(0);
+
+      fireEvent.change(description, { target: { value: 'Three sets' } });
+      fireEvent.change(end, { target: { value: '' } });
+      await user.clear(accessibility);
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(await screen.findByRole('heading', { name: 'Manage events' })).toBeInTheDocument();
+      expect(backend.requestsTo('/api/events/12').find(({ method }) => method === 'PUT')?.body).toMatchObject({
+        description: 'Three sets', endsAt: null, accessibilityInfo: null,
+      });
+    });
+
+    it('retains exact untouched times even when they share a displayed minute', async () => {
+      signInAsAdmin();
+      const startsAt = '2030-03-15T14:00:05.250Z';
+      const endsAt = '2030-03-15T14:00:30.100Z';
+      const backend = fakeBackend({
+        'GET /api/events/12': { status: 200, body: {
+          ...indieNight, startsAt, endsAt, description: null, accessibilityInfo: 'Lift access',
+        } },
+        'GET /api/events': { status: 200, body: [indieNight] },
+        'PUT /api/events/12': { status: 200, body: indieNight },
+      });
+      const { user } = renderApp('/admin/events/12/edit');
+      expect(await screen.findByLabelText('End date and time')).toHaveValue(localInputValue(endsAt));
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(await screen.findByRole('heading', { name: 'Manage events' })).toBeInTheDocument();
+      const body = backend.requestsTo('/api/events/12').find(({ method }) => method === 'PUT')?.body;
+      expect(body).toMatchObject({ startsAt });
+      expect(body).not.toHaveProperty('endsAt');
+    });
+
+    it('still limits the admin edit page to upcoming events', async () => {
+      signInAsAdmin();
+      fakeBackend({ 'GET /api/events/12': { status: 200, body: { ...indieNight, startsAt: '2000-01-01T00:00:00Z' } } });
+      renderApp('/admin/events/12/edit');
+      expect(await screen.findByText(/isn.t upcoming any more/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
     });
   });
 
