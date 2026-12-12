@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import { jwtVerify } from 'jose';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -63,6 +64,20 @@ describe('POST /api/auth/login', () => {
 
     expect(response.status).toBe(401);
     expect(response.body).toEqual(INVALID_CREDENTIALS_BODY);
+  });
+
+  it('authenticates an existing user with a long password without changing the stored hash', async () => {
+    const email = `legacy.${randomUUID()}@example.com`;
+    const password = '🎟'.repeat(19);
+    const hash = await bcrypt.hash(password, 4);
+    await client.query('INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)',
+      ['Existing account', email, hash]);
+
+    const response = await request(buildApp()).post('/api/auth/login').send({ email, password });
+
+    expect(response.status).toBe(200);
+    const { rows } = await client.query('SELECT password_hash FROM users WHERE email = $1', [email]);
+    expect(rows).toEqual([{ password_hash: hash }]);
   });
 
   it('rejects an unknown email with the same 401 as a wrong password', async () => {

@@ -64,6 +64,29 @@ describe('POST /api/auth/register', () => {
   });
 
   it.each([
+    ['71 ASCII bytes', 'a'.repeat(71), 201],
+    ['72 ASCII bytes', 'a'.repeat(72), 201],
+    ['73 ASCII bytes', 'a'.repeat(73), 400],
+    ['71 UTF-8 bytes', 'é'.repeat(35) + 'a', 201],
+    ['72 UTF-8 bytes', '🎟'.repeat(18), 201],
+    ['73 UTF-8 bytes', '🎟'.repeat(18) + 'a', 400],
+  ])('validates a password of %s', async (_description, password, expectedStatus) => {
+    const email = `asha.${randomUUID()}@example.com`;
+    const response = await request(buildTestApp(client))
+      .post('/api/auth/register')
+      .send({ name: 'Asha Rao', email, password });
+
+    expect(response.status).toBe(expectedStatus);
+    if (expectedStatus === 400) {
+      expect(response.body).toEqual({
+        error: { code: 'VALIDATION_FAILED', message: expect.stringMatching(/password.*72 bytes.*UTF-8/i) },
+      });
+    }
+    const { rowCount } = await client.query('SELECT 1 FROM users WHERE email = $1', [email]);
+    expect(rowCount).toBe(expectedStatus === 201 ? 1 : 0);
+  });
+
+  it.each([
     { field: 'name', change: { name: '   ' }, description: 'a blank name' },
     { field: 'email', change: { email: 'asha.example.com' }, description: 'a malformed email' },
     { field: 'password', change: { password: 'short77' }, description: 'a 7-character password' },
