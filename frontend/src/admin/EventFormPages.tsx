@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError, isOutcomeUnknown, messageFor } from '../api/client';
-import type { EventSummary } from '../api/types';
+import type { EventDetails } from '../api/types';
 import { useSession } from '../session/session';
 import { Button, ErrorMessage, buttonClass } from '../ui';
-import { EMPTY_EVENT_FORM, formFromEvent, localInputValue } from './event-form';
+import { EMPTY_EVENT_FORM, END_MUST_FOLLOW_START, formFromEvent } from './event-form';
 import { EventForm, type EventFormOutcome } from './EventForm';
 
 /** Passed to the Manage events page after a successful change. */
@@ -23,6 +23,10 @@ function formOutcomeFor(failure: unknown): EventFormOutcome {
   if (failure instanceof ApiError && failure.code === 'EVENT_NOT_FOUND') {
     return { kind: 'alert', message: 'This event no longer exists.', checkList: true };
   }
+  if (failure instanceof ApiError && failure.code === 'VALIDATION_FAILED' &&
+    failure.message === 'endsAt must be later than startsAt') {
+    return { kind: 'fieldError', field: 'endsAt', message: END_MUST_FOLLOW_START };
+  }
   if (isOutcomeUnknown(failure)) return { kind: 'alert', message: OUTCOME_UNKNOWN, checkList: true };
   return { kind: 'alert', message: messageFor(failure) };
 }
@@ -35,7 +39,7 @@ export function CreateEventPage() {
     <section className="mx-auto flex w-full max-w-[760px] flex-col gap-5 pt-6 md:pt-10">
       <div className="flex flex-col gap-1.5">
         <h1 className="type-display text-[38px] md:text-[56px]">New event</h1>
-        <p className="text-ink-600">All fields are required. Times are in your local time zone.</p>
+        <p className="text-ink-600">Times are in your local time zone.</p>
       </div>
       <EventForm
         mode="create"
@@ -59,14 +63,11 @@ export function CreateEventPage() {
 
 type EditLoad =
   | { state: 'loading' }
-  | { state: 'found'; event: EventSummary }
+  | { state: 'found'; event: EventDetails }
   | { state: 'missing' }
   | { state: 'failed'; message: string };
 
-/**
- * The API has no single-event GET, so a direct link finds the event in the upcoming list.
- * An event that has started or been deleted is no longer there and can't be edited here.
- */
+/** A direct edit link loads the current fields for an upcoming event. */
 export function EditEventPage() {
   const { api } = useSession();
   const navigate = useNavigate();
@@ -78,13 +79,17 @@ export function EditEventPage() {
     const controller = new AbortController();
     const { signal } = controller;
     setLoad({ state: 'loading' });
-    api.listEvents({ signal }).then(
-      (events) => {
+    api.getEvent(id, { signal }).then(
+      (event) => {
         if (signal.aborted) return;
-        const event = events.find((candidate) => candidate.id === id);
-        setLoad(event ? { state: 'found', event } : { state: 'missing' });
+        setLoad(Date.parse(event.startsAt) > Date.now() ? { state: 'found', event } : { state: 'missing' });
       },
-      (failure: unknown) => !signal.aborted && setLoad({ state: 'failed', message: messageFor(failure) }),
+      (failure: unknown) => {
+        if (signal.aborted) return;
+        setLoad(failure instanceof ApiError && failure.status === 404
+          ? { state: 'missing' }
+          : { state: 'failed', message: messageFor(failure) });
+      },
     );
     return () => controller.abort();
   }, [api, id, reloads]);
@@ -126,7 +131,7 @@ export function EditEventPage() {
           key={load.event.id}
           mode="edit"
           initial={formFromEvent(load.event)}
-          original={{ local: localInputValue(load.event.startsAt), iso: load.event.startsAt }}
+          original={load.event}
           submitLabel="Save changes"
           pendingLabel="Saving…"
           onSubmit={async ({ details }) => {

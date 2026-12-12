@@ -20,7 +20,7 @@ export interface EventDetails extends EventSummary {
 }
 
 /** The body of POST /api/events. */
-export interface NewEventInput {
+export interface NewEventInput extends Partial<Pick<EventDetails, 'description' | 'endsAt' | 'accessibilityInfo'>> {
   code: string;
   name: string;
   venue: string;

@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Button, ErrorMessage, Field, buttonClass, linkClass } from '../ui';
+import type { EventDetails } from '../api/types';
+import { Button, ErrorMessage, Field, buttonClass, inputClass, linkClass } from '../ui';
 import {
   EVENT_FORM_FIELDS,
   EVENT_FORM_LABELS,
+  METADATA_MAX_LENGTH,
   readEventForm,
   type EventFormErrors,
   type EventFormField,
   type EventFormResult,
   type EventFormValues,
-  type OriginalStart,
 } from './event-form';
 
 /** What happened to a submitted form, as decided by the page that sent it. */
@@ -22,7 +23,7 @@ export type EventFormOutcome =
 interface EventFormProps {
   mode: 'create' | 'edit';
   initial: EventFormValues;
-  original?: OriginalStart;
+  original?: EventDetails;
   submitLabel: string;
   pendingLabel: string;
   onSubmit(result: EventFormResult): Promise<EventFormOutcome>;
@@ -97,6 +98,21 @@ export function EventForm({ mode, initial, original, submitLabel, pendingLabel, 
     />
   );
 
+  function textArea(field: keyof typeof METADATA_MAX_LENGTH) {
+    const id = fieldId(field);
+    const error = errors[field];
+    return (
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <label htmlFor={id} className="text-sm font-semibold text-ink-900">{EVENT_FORM_LABELS[field]}</label>
+        <textarea id={id} name={field} rows={3} maxLength={METADATA_MAX_LENGTH[field]} value={values[field]}
+          aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined}
+          className={`${inputClass} resize-y py-2 ${error ? 'border-sindoor-700' : 'border-ink-400'}`}
+          onChange={(change) => setValues((current) => ({ ...current, [field]: change.target.value }))} />
+        {error && <p id={`${id}-error`} className="text-sm font-medium text-sindoor-700">{error}</p>}
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       {alert && (
@@ -120,8 +136,13 @@ export function EventForm({ mode, initial, original, submitLabel, pendingLabel, 
         <Section title="When and where">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {input('startsAt', { type: 'datetime-local', hint: `Your local time${zone ? ` (${zone})` : ''}` })}
-            {input('venue', { autoComplete: 'off' })}
+            {input('endsAt', { type: 'datetime-local', hint: 'Optional. Use your local time.' })}
           </div>
+          {input('venue', { autoComplete: 'off' })}
+        </Section>
+        <Section title="Additional information (optional)">
+          {textArea('description')}
+          {textArea('accessibilityInfo')}
         </Section>
         <Section title="Tickets">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

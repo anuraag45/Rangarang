@@ -1,7 +1,9 @@
-import type { EventDetailsInput, EventSummary } from '../api/types';
+import type { EventDetails, EventDetailsInput } from '../api/types';
 import { MAX_DB_INTEGER, paiseFromRupees, rupeesText } from '../format';
 
-export const EVENT_FORM_FIELDS = ['code', 'name', 'venue', 'category', 'startsAt', 'price', 'seats'] as const;
+export const EVENT_FORM_FIELDS = [
+  'code', 'name', 'category', 'startsAt', 'endsAt', 'venue', 'description', 'accessibilityInfo', 'price', 'seats',
+] as const;
 export type EventFormField = (typeof EVENT_FORM_FIELDS)[number];
 /** What the admin typed, exactly as the form shows it. */
 export type EventFormValues = Record<EventFormField, string>;
@@ -13,6 +15,9 @@ export const EVENT_FORM_LABELS: Record<EventFormField, string> = {
   venue: 'Venue',
   category: 'Category',
   startsAt: 'Date and time',
+  endsAt: 'End date and time',
+  description: 'Description',
+  accessibilityInfo: 'Accessibility information',
   price: 'Ticket price (₹)',
   seats: 'Seats available',
 };
@@ -23,6 +28,9 @@ export const EMPTY_EVENT_FORM: EventFormValues = {
   venue: '',
   category: '',
   startsAt: '',
+  endsAt: '',
+  description: '',
+  accessibilityInfo: '',
   price: '',
   seats: '',
 };
@@ -35,23 +43,23 @@ export function localInputValue(iso: string): string {
 }
 
 /** The edit form for an existing event. Seats are never edited here. */
-export function formFromEvent(event: EventSummary): EventFormValues {
+export function formFromEvent(event: EventDetails): EventFormValues {
   return {
     code: event.code,
     name: event.name,
     venue: event.venue,
     category: event.category,
     startsAt: localInputValue(event.startsAt),
+    endsAt: event.endsAt ? localInputValue(event.endsAt) : '',
+    description: event.description ?? '',
+    accessibilityInfo: event.accessibilityInfo ?? '',
     price: rupeesText(event.ticketPricePaise),
     seats: '',
   };
 }
 
-/** The stored start time, so an untouched field keeps it to the millisecond. */
-export interface OriginalStart {
-  local: string;
-  iso: string;
-}
+export const METADATA_MAX_LENGTH = { description: 5000, accessibilityInfo: 1000 } as const;
+export const END_MUST_FOLLOW_START = 'End date and time must be later than the start.';
 
 export interface EventFormResult {
   details: EventDetailsInput;
@@ -61,13 +69,20 @@ export interface EventFormResult {
 
 const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/;
 
+function dateFromLocal(value: string): Date | null {
+  if (!LOCAL_DATE_TIME.test(value)) return null;
+  // A datetime-local value has no offset, so Date reads it in the viewer's time zone.
+  const instant = new Date(value);
+  return Number.isNaN(instant.getTime()) ? null : instant;
+}
+
 /**
  * Checks the form and converts it to the API's format: trimmed text, the date and time
  * read in the viewer's time zone and sent as ISO, rupees as exact whole paise.
  */
 export function readEventForm(
   values: EventFormValues,
-  options: { withSeats: boolean; original?: OriginalStart; now: number },
+  options: { withSeats: boolean; original?: EventDetails; now: number },
 ): { result: EventFormResult | null; errors: EventFormErrors } {
   const errors: EventFormErrors = {};
   const text = (field: 'code' | 'name' | 'venue' | 'category') => {
@@ -82,14 +97,15 @@ export function readEventForm(
 
   let startsAt = '';
   const local = values.startsAt.trim();
-  if (options.original && local === options.original.local) {
-    startsAt = options.original.iso;
+  const original = options.original;
+  if (original && local === localInputValue(original.startsAt)) {
+    // A minute-resolution input must not round an untouched instant.
+    startsAt = original.startsAt;
   } else if (!local) {
     errors.startsAt = 'Date and time is required.';
   } else {
-    // A datetime-local value has no offset, so Date reads it in the viewer's time zone.
-    const instant = LOCAL_DATE_TIME.test(local) ? new Date(local) : null;
-    if (!instant || Number.isNaN(instant.getTime())) {
+    const instant = dateFromLocal(local);
+    if (!instant) {
       errors.startsAt = 'Date and time must be a valid date and time.';
     } else if (instant.getTime() <= options.now) {
       // A past event would never appear in Upcoming events again, so it couldn't be managed.
@@ -98,6 +114,29 @@ export function readEventForm(
       startsAt = instant.toISOString();
     }
   }
+
+  const previousEnd = original?.endsAt ?? null;
+  const localEnd = values.endsAt.trim();
+  const endChanged = localEnd !== (previousEnd ? localInputValue(previousEnd) : '');
+  let endsAt = previousEnd;
+  if (endChanged) {
+    const instant = dateFromLocal(localEnd);
+    endsAt = instant?.toISOString() ?? null;
+    if (localEnd && !instant) errors.endsAt = 'Enter a valid end date and time.';
+  }
+  if (startsAt && endsAt && Date.parse(endsAt) <= Date.parse(startsAt)) {
+    errors.endsAt = END_MUST_FOLLOW_START;
+  }
+
+  const optionalText = (field: keyof typeof METADATA_MAX_LENGTH) => {
+    const value = values[field].trim();
+    const max = METADATA_MAX_LENGTH[field];
+    if (value.length > max) errors[field] = `Enter ${max.toLocaleString('en-IN')} characters or fewer.`;
+    if (value.includes('\u0000')) errors[field] = 'Remove the invalid null character.';
+    return value || null;
+  };
+  const description = optionalText('description');
+  const accessibilityInfo = optionalText('accessibilityInfo');
 
   let ticketPricePaise = 0;
   const price = values.price.trim();
@@ -117,5 +156,9 @@ export function readEventForm(
   }
 
   if (Object.keys(errors).length > 0) return { result: null, errors };
-  return { result: { details: { code, name, venue, category, startsAt, ticketPricePaise }, seatsAvailable }, errors };
+  const details: EventDetailsInput = { code, name, venue, category, startsAt, ticketPricePaise };
+  if (endChanged) details.endsAt = endsAt;
+  if (description !== (original?.description ?? null)) details.description = description;
+  if (accessibilityInfo !== (original?.accessibilityInfo ?? null)) details.accessibilityInfo = accessibilityInfo;
+  return { result: { details, seatsAvailable }, errors };
 }
