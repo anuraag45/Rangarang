@@ -77,3 +77,48 @@ These are Vite production build gzip figures. The limits are project targets.
 | --- | ---: | ---: | ---: |
 | JavaScript | 108.43 kB | 107 kB | 1.43 kB over |
 | CSS | 8.32 kB | 8 kB | 0.32 kB over |
+
+## Final enhancement regression
+
+Verified the GREEN application revision `b196da9` on 12 December 2026. The Step 4 baseline at `9db4178` passed 283 automated tests before the waitlist work.
+
+| Check | Result |
+| --- | --- |
+| Backend `npm test` | 197 passed in 21 files, including 10 committed-data tests against PostgreSQL 18.7 on loopback `etb_test`. |
+| Frontend `npm test` | 104 passed in 16 files. |
+| Both packages `npm run typecheck` and `npm run build` | Passed. |
+| Both packages `npm audit` and `npm audit --omit=dev` | Zero reported advisories. |
+| Linting | Not configured. |
+
+**Total: 301 tests passed in 37 files.** The final backend rerun passed after keeping the local WSL instance active. The first rerun lost its PostgreSQL connection during the contention suite.
+
+| Waitlist change | RED | GREEN |
+| --- | --- | --- |
+| Database and API | `148f973` | `a0f0436` |
+| Frontend | `9944f65` | `b196da9` |
+
+### Database and security
+
+- Authenticated `GET /api/waitlist` lists the current user's memberships and live seat counts. `POST /api/waitlist/:eventId` creates an entry for an upcoming sold-out event or returns the existing membership. `DELETE /api/waitlist/:eventId` removes the current user's entry. Started events can still be left. Deleting an event removes its memberships.
+- PostgreSQL contention tests covered duplicate joins, a join waiting on an event lock past the event start, last-seat booking, booking at the start boundary, concurrent cancellation, and concurrent check-in and cancellation. Ownership checks covered waitlists, bookings and tickets. Admin routes reject regular users.
+- A disposable local schema started with the same three recorded migrations as Render and synthetic existing users, bookings and events. The configured migration runner applied the four pending migrations in order. Existing passwords, pricing, inventory and booking status were preserved. A repeat run had no work. Constraint checks confirmed unique memberships and cleanup on event deletion.
+- The waitlist uses the normal booking endpoint when seats open. Joining does not grant priority or reserve a seat. The code, dependencies, migration history and application routes contain no email confirmation, event update notification, payment or refund implementation.
+
+### Browser regression
+
+Chromium 149.0.7827.55 used the production frontend build, the real Express API and disposable PostgreSQL data at 1280×900 and 390×844.
+
+- Created and edited an event as admin, followed a protected event link through registration, and opened the same event from search results. Verified event details, venue map, accessibility information and the disabled booking control while sold out.
+- Joined sold-out events and refreshed the waitlist after a cancellation, an admin capacity increase and an event deletion. Booked open seats from the waitlist at the displayed price, then left the waitlist.
+- Opened an owner-scoped digital ticket and independently decoded its QR on screen, in the downloaded HTML and in the print PDF. Cancellation invalidated the ticket and restored seats.
+- Verified group check-in with controlled camera input, camera shutdown, mobile permission-denial fallback, confirmed admission, and cancellation after admission. No physical device was tested.
+
+[Event details](screenshots/13-event-details.png) · [Desktop waitlist](screenshots/14-my-waitlist.png) · [Mobile waitlist](screenshots/15-mobile-waitlist.png) · [Digital ticket](screenshots/16-digital-ticket.png) · [Organizer check-in](screenshots/17-organizer-check-in.png). All screenshots use disposable local data.
+
+### Production gate and submission
+
+[Vercel frontend](https://rangarangg.vercel.app/) and [Render API](https://rangarang-demo-backend.onrender.com/) answered over HTTPS. Existing frontend deep links served HTML and an unauthenticated request to `/api/events` returned HTTP 401. The public `/waitlist` and `/api/waitlist` routes returned HTTP 404. The deployed Git revisions and Vercel project settings could not be verified.
+
+Render is configured to build from `main` in its connected backend repository and migrate before starting the API. The database is on the free plan, which requires a separately captured logical backup. A usable production backup and restore rehearsal were unavailable. No production deployment, migration or data write was performed. Release remains gated on a verified backup and restore, production configuration and routing review, and matching frontend and backend revisions. [Render backup documentation](https://render.com/docs/postgresql-backups)
+
+Step 7 passed and local final regression passed. Step 8 deployment is blocked. The root README and AI conversation exports are still owner-managed submission deliverables. The native enhancement conversation was retained.
