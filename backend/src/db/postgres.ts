@@ -6,6 +6,7 @@ export const INT8_MAX = 9_223_372_036_854_775_807n;
 
 const UNIQUE_VIOLATION = '23505';
 const FOREIGN_KEY_VIOLATION = '23503';
+const CHECK_VIOLATION = '23514';
 
 function isConstraintError(error: unknown, code: string, constraint: string): boolean {
   return (
@@ -26,6 +27,11 @@ export function isUniqueViolation(error: unknown, constraint: string): boolean {
 /** True only when the named foreign key rejected the statement. */
 export function isForeignKeyViolation(error: unknown, constraint: string): boolean {
   return isConstraintError(error, FOREIGN_KEY_VIOLATION, constraint);
+}
+
+/** True only when the named check constraint rejected the statement. */
+export function isCheckViolation(error: unknown, constraint: string): boolean {
+  return isConstraintError(error, CHECK_VIOLATION, constraint);
 }
 
 /**

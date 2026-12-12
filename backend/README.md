@@ -79,6 +79,14 @@ npm run typecheck
 
 `npm test` runs in two stages. The first stage runs every suite that works inside a rolled-back transaction, in parallel. The second stage runs the tests in `test/committed-data/` one file at a time. Those tests commit real rows to check locking and concurrency, and delete them afterwards.
 
+## Event details API
+
+`GET /api/events/:id` requires a bearer token. It returns the event summary and `description`, `endsAt` and `accessibilityInfo` (each `null` if unset). `endsAt` is an ISO 8601 timestamp in UTC. Event details remain readable after the event starts. Missing or invalid event IDs return `404 EVENT_NOT_FOUND`.
+
+Admin `POST /api/events` and `PUT /api/events/:id` accept the same optional fields. Use strings up to 5,000 characters for `description` and 1,000 for `accessibilityInfo`, or `null` to clear them. An `endsAt` timestamp needs an explicit time zone and must be strictly later than `startsAt`. A `PUT` that omits a metadata field keeps its stored value. List, search, create, update and seat-management response shapes remain unchanged.
+
+Run `npm run db:migrate` before starting the updated API. The metadata migration adds nullable columns so existing events keep their original values.
+
 ## Commands
 
 | Command | What it does |

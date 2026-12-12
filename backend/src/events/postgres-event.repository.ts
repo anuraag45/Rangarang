@@ -1,5 +1,5 @@
 import type { ClientBase, Pool } from 'pg';
-import { INT4_MAX, isForeignKeyViolation, isUniqueViolation } from '../db/postgres.js';
+import { INT4_MAX, isCheckViolation, isForeignKeyViolation, isUniqueViolation } from '../db/postgres.js';
 import { EventCodeAlreadyExistsError } from './event-code-already-exists.error.js';
 import { EventHasBookingsError } from './event-has-bookings.error.js';
 import { EventNotFoundError } from './event-not-found.error.js';
@@ -8,12 +8,15 @@ import type {
   EventDetails,
   EventFilters,
   EventRepository,
+  EventWithDetails,
   NewEvent,
 } from './event.service.js';
+import { InvalidEventEndTimeError } from './invalid-event-end-time.error.js';
 import { SeatCapacityExceededError } from './seat-capacity-exceeded.error.js';
 
 const EVENT_CODE_CONSTRAINT = 'events_code_key';
 const BOOKING_EVENT_FOREIGN_KEY = 'bookings_event_id_fkey';
+const EVENT_END_TIME_CONSTRAINT = 'events_end_after_start';
 
 /** The public event fields, named as the API returns them. */
 const EVENT_COLUMNS = `id, code, name, venue, category,
@@ -34,8 +37,9 @@ export class PostgresEventRepository implements EventRepository {
     // ON CONFLICT avoids raising an error, so a caller's open transaction stays usable.
     const { rows } = await this.db.query<Event>(
       `INSERT INTO events
-         (code, name, venue, category, starts_at, ticket_price_paise, capacity, seats_available)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         (code, name, venue, category, starts_at, ticket_price_paise, capacity, seats_available,
+          description, ends_at, accessibility_info)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        ON CONFLICT (code) DO NOTHING
        RETURNING ${EVENT_COLUMNS}`,
       [
@@ -47,6 +51,9 @@ export class PostgresEventRepository implements EventRepository {
         event.ticketPricePaise,
         event.capacity,
         event.seatsAvailable,
+        event.description ?? null,
+        event.endsAt ?? null,
+        event.accessibilityInfo ?? null,
       ],
     );
     const [created] = rows;
@@ -97,6 +104,16 @@ export class PostgresEventRepository implements EventRepository {
     return rows;
   }
 
+  async findById(id: string): Promise<EventWithDetails> {
+    const { rows: [event] } = await this.db.query<EventWithDetails>(
+      `SELECT ${EVENT_COLUMNS}, description, ends_at AS "endsAt", accessibility_info AS "accessibilityInfo"
+       FROM events WHERE id = $1`,
+      [id],
+    );
+    if (!event) throw new EventNotFoundError();
+    return event;
+  }
+
   async update(id: string, details: EventDetails): Promise<Event> {
     // NOT EXISTS skips a duplicate code without raising an error. The unique
     // constraint still decides races, which surface as a 23505 below.
@@ -105,7 +122,10 @@ export class PostgresEventRepository implements EventRepository {
       ({ rows } = await this.db.query<Event>(
         `UPDATE events
          SET code = $2, name = $3, venue = $4, category = $5,
-             starts_at = $6, ticket_price_paise = $7
+             starts_at = $6, ticket_price_paise = $7,
+             description = CASE WHEN $8 THEN $9 ELSE description END,
+             ends_at = CASE WHEN $10 THEN $11 ELSE ends_at END,
+             accessibility_info = CASE WHEN $12 THEN $13 ELSE accessibility_info END
          WHERE id = $1
            AND NOT EXISTS (SELECT 1 FROM events other WHERE other.code = $2 AND other.id <> $1)
          RETURNING ${EVENT_COLUMNS}`,
@@ -117,11 +137,18 @@ export class PostgresEventRepository implements EventRepository {
           details.category,
           details.startsAt,
           details.ticketPricePaise,
+          // Omission preserves the live value. An explicit null clears it.
+          details.description !== undefined, details.description ?? null,
+          details.endsAt !== undefined, details.endsAt ?? null,
+          details.accessibilityInfo !== undefined, details.accessibilityInfo ?? null,
         ],
       ));
     } catch (error) {
       if (isUniqueViolation(error, EVENT_CODE_CONSTRAINT)) {
         throw new EventCodeAlreadyExistsError();
+      }
+      if (isCheckViolation(error, EVENT_END_TIME_CONSTRAINT)) {
+        throw new InvalidEventEndTimeError();
       }
       throw error;
     }

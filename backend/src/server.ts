@@ -21,9 +21,12 @@ export interface RunningServer {
 
 /** Fails fast with a clear message instead of answering requests with 500s. */
 async function assertSchemaReady(pool: Pool): Promise<void> {
-  // bookings is created by the latest migration, so its presence means the schema is current.
   const { rows } = await pool.query<{ ready: boolean }>(
-    "SELECT to_regclass('public.bookings') IS NOT NULL AS ready",
+    `SELECT to_regclass('public.bookings') IS NOT NULL AND (
+       SELECT count(*) = 3 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'events'
+         AND column_name IN ('description', 'ends_at', 'accessibility_info')
+     ) AS ready`,
   );
   if (!rows[0]?.ready) {
     throw new Error('The database schema is missing or out of date. Run "npm run db:migrate" first.');
