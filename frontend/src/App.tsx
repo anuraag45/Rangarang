@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { AdminEventsPage } from './admin/AdminEventsPage';
+import { CheckInPage } from './admin/CheckInPage';
 import { CreateEventPage, EditEventPage } from './admin/EventFormPages';
 import { LoginPage } from './auth/LoginPage';
 import { RegisterPage } from './auth/RegisterPage';
@@ -54,6 +55,7 @@ export function App() {
               <Suspense fallback={<p role="status" className="py-8">Loading ticket…</p>}><TicketPage /></Suspense>
             } />
             <Route path="/admin" element={<RequireAdmin />}>
+              <Route path="check-in" element={<CheckInPage />} />
               <Route path="events" element={<AdminEventsPage />} />
               <Route path="events/new" element={<CreateEventPage />} />
               <Route path="events/:id/edit" element={<EditEventPage />} />

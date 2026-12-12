@@ -2,6 +2,8 @@ import type {
   Booking,
   BookingHistoryItem,
   CancelledBooking,
+  CheckInResult,
+  CheckInTicket,
   Credentials,
   DigitalTicket,
   EventDetails,
@@ -79,7 +81,13 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
   async function request<T>(
     method: string,
     path: string,
-    options: { body?: unknown; auth: boolean; signal?: AbortSignal; unknownOutcomeOnBodyFailure?: boolean },
+    options: {
+      body?: unknown;
+      auth: boolean;
+      signal?: AbortSignal;
+      unknownOutcomeOnBodyFailure?: boolean;
+      acceptConflict?: boolean;
+    },
   ): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -99,7 +107,7 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
       throw new NetworkError();
     }
 
-    if (!response.ok) {
+    if (!response.ok && !(options.acceptConflict && response.status === 409)) {
       const error = await errorFrom(response);
       // Only a rejected token ends the session. Login's INVALID_CREDENTIALS is a form error.
       if (options.auth && error.status === 401 && error.code === 'UNAUTHENTICATED') {
@@ -145,6 +153,12 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
       request<BookingHistoryItem[]>('GET', '/api/bookings/me', { auth: true, signal }),
     getTicket: (bookingId: string, { signal }: RequestOptions = {}) =>
       request<DigitalTicket>('GET', `/api/bookings/${encodeURIComponent(bookingId)}/ticket`, { auth: true, signal }),
+    lookupCheckIn: (identifier: string) =>
+      request<CheckInTicket>('POST', '/api/admin/check-ins/lookup', { body: { identifier }, auth: true }),
+    confirmCheckIn: (reference: string) =>
+      request<CheckInResult>('POST', '/api/admin/check-ins', {
+        body: { reference }, auth: true, acceptConflict: true, unknownOutcomeOnBodyFailure: true,
+      }),
     createEvent: (event: NewEventInput) =>
       request<EventSummary>('POST', '/api/events', { body: event, auth: true }),
     updateEvent: (eventId: string, details: EventDetailsInput) =>

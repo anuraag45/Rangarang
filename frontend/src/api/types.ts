@@ -79,6 +79,19 @@ export type DigitalTicket = Pick<BookingHistoryItem, 'status' | 'tickets' | 'tot
   qrPayload: string | null;
 };
 
+export interface CheckInTicket {
+  reference: string;
+  tickets: number;
+  bookingStatus: Booking['status'];
+  event: BookingHistoryItem['event'];
+  attendance: { checkedInAt: string; checkedInBy: string } | null;
+}
+
+export interface CheckInResult {
+  outcome: 'checked_in' | 'already_checked_in' | 'cancelled';
+  ticket: CheckInTicket;
+}
+
 /** The account POST /api/auth/register creates. It carries no token. */
 export interface PublicUser {
   id: string;
