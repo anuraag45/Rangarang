@@ -1,10 +1,12 @@
-import { Link, Navigate, Outlet, Route, Routes } from 'react-router';
+import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { AdminEventsPage } from './admin/AdminEventsPage';
 import { CreateEventPage, EditEventPage } from './admin/EventFormPages';
 import { LoginPage } from './auth/LoginPage';
 import { RegisterPage } from './auth/RegisterPage';
+import { authPath } from './auth/event-return';
 import { BookingsPage } from './bookings/BookingsPage';
 import { EventsPage } from './events/EventsPage';
+import { EventDetailsPage } from './events/EventDetailsPage';
 import { AppLayout } from './layout/AppLayout';
 import { SessionProvider, useSession } from './session/session';
 import { buttonClass } from './ui';
@@ -12,7 +14,8 @@ import { buttonClass } from './ui';
 /** Signed-out visitors go to sign-in. */
 function RequireSession() {
   const { signedIn } = useSession();
-  return signedIn ? <Outlet /> : <Navigate to="/login" replace />;
+  const { pathname } = useLocation();
+  return signedIn ? <Outlet /> : <Navigate to={authPath('/login', pathname)} replace />;
 }
 
 /**
@@ -42,6 +45,7 @@ export function App() {
           <Route path="/register" element={<RegisterPage />} />
           <Route element={<RequireSession />}>
             <Route path="/events" element={<EventsPage />} />
+            <Route path="/events/:id" element={<EventDetailsPage />} />
             <Route path="/bookings" element={<BookingsPage />} />
             <Route path="/admin" element={<RequireAdmin />}>
               <Route path="events" element={<AdminEventsPage />} />

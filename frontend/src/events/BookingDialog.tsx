@@ -28,8 +28,8 @@ const UNKNOWN_PHASE = { kind: 'stopped', notice: OUTCOME_UNKNOWN, checkBookings:
 interface BookingDialogProps {
   event: EventSummary;
   now: number;
-  /** Re-fetches the active list; resolves to its events, or null if the refresh failed. */
-  refreshList(): Promise<EventSummary[] | null>;
+  /** Refreshes inventory. Undefined means the event is gone, and null means the request failed. */
+  refreshEvent(eventId: string): Promise<EventSummary | null | undefined>;
   onClose(): void;
 }
 
@@ -53,7 +53,7 @@ function wholeNumber(text: string): number | null {
   return /^\d+$/.test(value) ? Number(value) : null;
 }
 
-export function BookingDialog({ event: initialEvent, now, refreshList, onClose }: BookingDialogProps) {
+export function BookingDialog({ event: initialEvent, now, refreshEvent, onClose }: BookingDialogProps) {
   const { api } = useSession();
   const { pending, flag } = useBookingRecovery();
   const sound = useSound();
@@ -103,12 +103,11 @@ export function BookingDialog({ event: initialEvent, now, refreshList, onClose }
   /** After a seats conflict, show availability only from a successful refresh. */
   async function recheckAvailability(notice: string) {
     setPhase({ kind: 'refreshing', notice: `${notice} Checking the latest availability…` });
-    const events = await refreshList();
-    if (events === null) {
+    const latest = await refreshEvent(event.id);
+    if (latest === null) {
       setPhase({ kind: 'stopped', notice: `${notice} The latest availability couldn't be loaded. Close this and try again.` });
       return;
     }
-    const latest = events.find((candidate) => candidate.id === event.id);
     if (!latest) {
       setPhase({ kind: 'stopped', notice: `${notice} This event is no longer in the results.` });
       return;
@@ -145,22 +144,22 @@ export function BookingDialog({ event: initialEvent, now, refreshList, onClose }
       const booking = await api.bookTickets(event.id, Number(tickets.trim()));
       setPhase({ kind: 'booked', booking });
       void sound.play('booking');
-      void refreshList();
+      void refreshEvent(event.id);
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : null;
       if (code === 'INSUFFICIENT_SEATS') {
         await recheckAvailability(messageFor(failure));
       } else if (code === 'EVENT_ALREADY_STARTED') {
         setPhase({ kind: 'stopped', notice: 'This event has already started, so it can no longer be booked.' });
-        void refreshList();
+        void refreshEvent(event.id);
       } else if (code === 'EVENT_NOT_FOUND') {
         setPhase({ kind: 'stopped', notice: 'This event is no longer available.' });
-        void refreshList();
+        void refreshEvent(event.id);
       } else if (isOutcomeUnknown(failure)) {
         // Never resend: the first request may have booked the seats.
         flag(event.id);
         setPhase(UNKNOWN_PHASE);
-        void refreshList();
+        void refreshEvent(event.id);
       } else if (code === 'VALIDATION_FAILED') {
         setFieldError(messageFor(failure));
         setPhase({ kind: 'choosing' });

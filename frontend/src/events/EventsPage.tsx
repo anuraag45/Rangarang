@@ -5,6 +5,7 @@ import { messageFor } from '../api/client';
 import type { EventSummary } from '../api/types';
 import { EventArtwork, artworkKind, type ArtworkKind } from '../artwork';
 import { useBookingRecovery } from '../bookings/recovery';
+import { BookingRecoveryNotice } from '../bookings/BookingRecoveryNotice';
 import { formatDateTime, formatPaise, formatSeatsLeft } from '../format';
 import { useSession } from '../session/session';
 import { Button, DateStub, ErrorMessage, linkClass } from '../ui';
@@ -97,15 +98,15 @@ export function EventsPage() {
 
   /**
    * Re-fetches the active list (same URL and filters) without a loading state, so the
-   * cards stay visible. Resolves to the fresh events, or null if the request failed.
+   * cards stay visible. Finds the selected event in the refreshed results.
    */
-  const refreshList = useCallback(async (): Promise<EventSummary[] | null> => {
+  const refreshEvent = useCallback(async (eventId: string): Promise<EventSummary | null | undefined> => {
     if (!urlValid) return null;
     const request = ++latestRequest.current;
     try {
       const events = await fetchActiveList();
       if (request === latestRequest.current) setLoad({ state: 'loaded', events });
-      return events;
+      return events.find((event) => event.id === eventId);
     } catch {
       return null;
     }
@@ -249,7 +250,7 @@ export function EventsPage() {
       </div>
 
       {booking && (
-        <BookingDialog key={booking.id} event={booking} now={now} refreshList={refreshList} onClose={closeBooking} />
+        <BookingDialog key={booking.id} event={booking} now={now} refreshEvent={refreshEvent} onClose={closeBooking} />
       )}
     </section>
   );
@@ -312,7 +313,9 @@ const EventCard = memo(function EventCard({
           </span>
         </span>
         <h2 id={`event-${event.id}`} tabIndex={-1} className="type-title my-0.5 text-[23px] focus:outline-none">
-          {event.name}
+          <Link to={`/events/${encodeURIComponent(event.id)}`} className={`${linkClass} [overflow-wrap:anywhere]`}>
+            {event.name}
+          </Link>
         </h2>
         <p className="flex gap-2 font-semibold tabular-nums">
           <Clock aria-hidden="true" className="mt-[3px] size-4 shrink-0 text-ink-500" />
@@ -359,13 +362,7 @@ const EventCard = memo(function EventCard({
         )}
       </div>
       {recovery && (
-        <div className="flex flex-col items-start gap-2 px-4 pb-4">
-          <p className="text-haldi-800">Your booking may have gone through. Check My Bookings before booking again.</p>
-          <Link to="/bookings" className={linkClass}>View My Bookings</Link>
-          {recovery === 'checked' && (
-            <Button type="button" variant="secondary" onClick={() => onAcknowledge(event.id)}>I checked My Bookings</Button>
-          )}
-        </div>
+        <BookingRecoveryNotice checked={recovery === 'checked'} onAcknowledge={() => onAcknowledge(event.id)} className="px-4 pb-4" />
       )}
     </article>
   );

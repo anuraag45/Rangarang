@@ -87,6 +87,8 @@ Admin `POST /api/events` and `PUT /api/events/:id` accept the same optional fiel
 
 Run `npm run db:migrate` before starting the updated API. The metadata migration adds nullable columns so existing events keep their original values.
 
+The frontend uses `/events/:id` for shareable links. When serving the built SPA, forward `/api/*` to the API and serve `index.html` for client routes such as `/events/42` so direct visits and reloads reach React Router.
+
 ## Commands
 
 | Command | What it does |

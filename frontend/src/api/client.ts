@@ -3,6 +3,7 @@ import type {
   BookingHistoryItem,
   CancelledBooking,
   Credentials,
+  EventDetails,
   EventDetailsInput,
   EventSearchQuery,
   EventSummary,
@@ -125,6 +126,8 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
         .accessToken,
     listEvents: ({ signal }: RequestOptions = {}) =>
       request<EventSummary[]>('GET', '/api/events', { auth: true, signal }),
+    getEvent: (eventId: string, { signal }: RequestOptions = {}) =>
+      request<EventDetails>('GET', eventPath(eventId), { auth: true, signal }),
     searchEvents: (query: EventSearchQuery, { signal }: RequestOptions = {}) => {
       const params = new URLSearchParams(
         Object.entries(query).filter((entry): entry is [string, string] => entry[1] !== undefined),

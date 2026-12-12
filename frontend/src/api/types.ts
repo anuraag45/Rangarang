@@ -11,6 +11,14 @@ export interface EventSummary {
   seatsAvailable: number;
 }
 
+/** The protected single-event response. Optional details are null for older events. */
+export interface EventDetails extends EventSummary {
+  description: string | null;
+  /** UTC ISO 8601 when supplied. */
+  endsAt: string | null;
+  accessibilityInfo: string | null;
+}
+
 /** The body of POST /api/events. */
 export interface NewEventInput {
   code: string;

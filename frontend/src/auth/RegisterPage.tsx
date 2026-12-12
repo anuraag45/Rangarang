@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { ApiError, messageFor } from '../api/client';
 import { useSession } from '../session/session';
 import { Button, ErrorMessage, Field, linkClass } from '../ui';
 import { AuthShell } from './AuthShell';
+import { authPath, eventReturnPath } from './event-return';
 import type { LoginLocationState } from './LoginPage';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -12,13 +13,15 @@ const MAX_PASSWORD_BYTES = 72;
 export function RegisterPage() {
   const { api, signedIn, signIn } = useSession();
   const navigate = useNavigate();
+  const destination = eventReturnPath(useLocation().search);
+  const loginPath = authPath('/login', destination);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ message: string; emailTaken: boolean } | null>(null);
 
-  if (signedIn) return <Navigate to="/events" replace />;
+  if (signedIn) return <Navigate to={destination} replace />;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -39,11 +42,11 @@ export function RegisterPage() {
 
     try {
       signIn(await api.login({ email, password }));
-      navigate('/events', { replace: true });
+      navigate(destination, { replace: true });
     } catch {
       // The account exists; only the automatic sign-in failed.
       const state: LoginLocationState = { accountCreatedFor: email };
-      navigate('/login', { replace: true, state });
+      navigate(loginPath, { replace: true, state });
     }
   }
 
@@ -53,7 +56,7 @@ export function RegisterPage() {
       {error && (
         <ErrorMessage>
           {error.message}{' '}
-          {error.emailTaken && <Link to="/login" className={linkClass}>Sign in instead</Link>}
+          {error.emailTaken && <Link to={loginPath} className={linkClass}>Sign in instead</Link>}
         </ErrorMessage>
       )}
       <form onSubmit={submit} className="flex flex-col gap-4">
@@ -71,7 +74,7 @@ export function RegisterPage() {
         </fieldset>
       </form>
       <p className="text-ink-600">
-        Already have an account? <Link to="/login" className={linkClass}>Sign in</Link>
+        Already have an account? <Link to={loginPath} className={linkClass}>Sign in</Link>
       </p>
     </AuthShell>
   );

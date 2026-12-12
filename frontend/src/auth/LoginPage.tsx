@@ -4,6 +4,7 @@ import { messageFor } from '../api/client';
 import { useSession } from '../session/session';
 import { Button, ErrorMessage, Field, StatusMessage, linkClass } from '../ui';
 import { AuthShell } from './AuthShell';
+import { authPath, eventReturnPath } from './event-return';
 
 /** Set by the registration page when the account exists but automatic sign-in failed. */
 export interface LoginLocationState {
@@ -13,13 +14,15 @@ export interface LoginLocationState {
 export function LoginPage() {
   const { api, signedIn, expired, signIn } = useSession();
   const navigate = useNavigate();
-  const accountCreatedFor = (useLocation().state as LoginLocationState | null)?.accountCreatedFor;
+  const { search, state } = useLocation();
+  const destination = eventReturnPath(search);
+  const accountCreatedFor = (state as LoginLocationState | null)?.accountCreatedFor;
   const [email, setEmail] = useState(accountCreatedFor ?? '');
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (signedIn) return <Navigate to="/events" replace />;
+  if (signedIn) return <Navigate to={destination} replace />;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -27,7 +30,7 @@ export function LoginPage() {
     setError(null);
     try {
       signIn(await api.login({ email, password }));
-      navigate('/events', { replace: true });
+      navigate(destination, { replace: true });
     } catch (failure) {
       setError(messageFor(failure));
       setPending(false);
@@ -52,7 +55,7 @@ export function LoginPage() {
         </fieldset>
       </form>
       <p className="text-ink-600">
-        New here? <Link to="/register" className={linkClass}>Create an account</Link>
+        New here? <Link to={authPath('/register', destination)} className={linkClass}>Create an account</Link>
       </p>
     </AuthShell>
   );
