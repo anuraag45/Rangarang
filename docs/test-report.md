@@ -122,3 +122,26 @@ Chromium 149.0.7827.55 used the production frontend build, the real Express API 
 Render is configured to build from `main` in its connected backend repository and migrate before starting the API. The database is on the free plan, which requires a separately captured logical backup. A production backup remains unavailable through the connected Render tools. A separate rehearsal with PostgreSQL 18.7 restored a custom-format pg_dump archive into an isolated local schema and preserved synthetic account hashes, booking totals and status, and event inventory. No production deployment, migration or data write was performed. Release remains gated on a verified backup and restore, production configuration and routing review, and matching frontend and backend revisions. [Render backup documentation](https://render.com/docs/postgresql-backups)
 
 Step 7 passed and local final regression passed. Step 8 deployment is blocked. The root README and AI conversation exports are still owner-managed submission deliverables. The native enhancement conversation was retained.
+
+## Production release on 13 December 2026
+
+The owner created a private PostgreSQL custom-format backup over verified TLS. The archive SHA-256 was `3575050c0aa7ec0e05e96e7da4092e8ef0d1ab9914f7704593135e56e5cd50cd`. The restore ran in a fresh local PostgreSQL 18 cluster reachable through a Unix socket. The four pending migration files passed against the restored production data inside a rolled-back transaction, preserving the row counts and leaving the backup archive unchanged.
+
+| Component | Previous release | Verified live release |
+| --- | --- | --- |
+| Application source | `19eec09` for the previous Render release | `b196da9a8c88c7c4653ae6b458fb306e7776e3a0` |
+| Render backend | `1687993` | `5504047f536ebb549d34f38ecabe564ce9b3a275`, deploy `dep-dcep7gvlk1mc73c720h0` |
+| Vercel frontend | `dpl_Eiu5g16ok1SkypLog6AW7bfxBRDm` | `dpl_3xqs3n9wZRWnab8SzDd2669bRtuB` |
+
+The Render release commit contains the exact approved backend tree. The service applied all four additive migrations at startup. The recorded migration count reached seven, and production user, event and booking row counts matched the restored backup. Once Render was live, the approved static frontend was promoted to the production domain. The public bundle and release metadata matched the approved source. Vercel has no production project environment variables. The release routes `/api/*` to Render ahead of the SPA fallback.
+
+### Production smoke checks
+
+- Each public host returned HTTPS JSON HTTP 401 across 16 protected event, admin, booking, cancellation, ticket, check-in and waitlist endpoints. Empty registration and login requests returned HTTP 400 on both hosts.
+- Desktop and mobile Chromium opened nine protected SPA deep links, loaded the approved bundle, rendered sign-in and registration, and preserved the intended event through the authentication routes.
+- The preview CLI created a temporary automation bypass credential. It was revoked and Vercel Authentication remained enabled.
+- The live smoke run used signed-out requests and wrote no application records. Successful signed-in flows, booking and cancellation, QR decoding and scanner admission were exercised against isolated PostgreSQL in the full regression above. Signed-in production verification remains open.
+
+[Live frontend](https://rangarangg.vercel.app/) · [Live backend](https://rangarang-demo-backend.onrender.com/) · [Frontend deployment](https://vercel.com/anuraag45s-projects/rangarang/3xqs3n9wZRWnab8SzDd2669bRtuB)
+
+Submission remains pending the owner-managed root README and conversation exports.
