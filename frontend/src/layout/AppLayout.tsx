@@ -1,4 +1,4 @@
-import { List, LogOut, ScanLine, Settings2, Ticket, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
+import { Hourglass, List, LogOut, ScanLine, Settings2, Ticket, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { useSession } from '../session/session';
 import { Button, Wordmark, focusRing } from '../ui';
@@ -62,6 +62,7 @@ export function AppLayout() {
             <NavItem to="/bookings" icon={List}>
               My Bookings
             </NavItem>
+            <NavItem to="/waitlist" icon={Hourglass}>My Waitlist</NavItem>
             {role === 'admin' && (
               <>
                 <NavItem to="/admin/events" icon={Settings2}>Manage events</NavItem>

@@ -9,6 +9,7 @@ import { useBookingRecovery } from '../bookings/recovery';
 import { formatDateTime, formatPaise, formatSeatsLeft } from '../format';
 import { useSession } from '../session/session';
 import { Button, ErrorMessage, linkClass } from '../ui';
+import { WaitlistJoin } from '../waitlist/WaitlistJoin';
 import { BookingDialog } from './BookingDialog';
 import { bookabilityOf, useNowUntilStarts } from './bookability';
 
@@ -164,6 +165,7 @@ function EventDetailsContent({ id }: { id: string }) {
                     acknowledge(id);
                   }} />
                 )}
+                {availability === 'soldOut' && <WaitlistJoin eventId={event.id} onEventChanged={() => void fetchEvent(true)} />}
               </div>
               <div className="ticket-tear" />
               <div className="p-5 md:p-6">

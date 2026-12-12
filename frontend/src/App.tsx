@@ -12,6 +12,7 @@ import { EventDetailsPage } from './events/EventDetailsPage';
 import { AppLayout } from './layout/AppLayout';
 import { SessionProvider, useSession } from './session/session';
 import { buttonClass } from './ui';
+import { WaitlistPage } from './waitlist/WaitlistPage';
 
 const TicketPage = lazy(() => import('./bookings/TicketPage'));
 
@@ -51,6 +52,7 @@ export function App() {
             <Route path="/events" element={<EventsPage />} />
             <Route path="/events/:id" element={<EventDetailsPage />} />
             <Route path="/bookings" element={<BookingsPage />} />
+            <Route path="/waitlist" element={<WaitlistPage />} />
             <Route path="/bookings/:id/ticket" element={
               <Suspense fallback={<p role="status" className="py-8">Loading ticket…</p>}><TicketPage /></Suspense>
             } />

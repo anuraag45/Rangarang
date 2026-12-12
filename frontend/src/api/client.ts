@@ -13,6 +13,7 @@ import type {
   NewEventInput,
   PublicUser,
   Registration,
+  WaitlistEntry,
 } from './types';
 
 const GENERIC_MESSAGE = 'Something went wrong. Try again.';
@@ -171,6 +172,12 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
         auth: true,
         unknownOutcomeOnBodyFailure: true,
       }),
+    listWaitlist: ({ signal }: RequestOptions = {}) =>
+      request<WaitlistEntry[]>('GET', '/api/waitlist', { auth: true, signal }),
+    joinWaitlist: (eventId: string) =>
+      request<{ joined: true }>('POST', `/api/waitlist/${encodeURIComponent(eventId)}`, { auth: true }),
+    leaveWaitlist: (eventId: string) =>
+      request<void>('DELETE', `/api/waitlist/${encodeURIComponent(eventId)}`, { auth: true }),
   };
 }
 

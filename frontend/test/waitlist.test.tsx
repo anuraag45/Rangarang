@@ -29,7 +29,7 @@ describe('the sold-out waitlist', () => {
     });
     const { user } = renderApp('/events/12');
     const join = await screen.findByRole('button', { name: 'Join waitlist' });
-    expect(screen.getByRole('button', { name: 'Book', exact: true })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Book' })).toBeDisabled();
     expect(screen.getByText(/does not guarantee tickets/i)).toBeInTheDocument();
     await user.click(join);
     expect(join).toBeDisabled();
@@ -71,7 +71,7 @@ describe('the sold-out waitlist', () => {
     const { user } = renderApp('/events/12');
     await user.click(await screen.findByRole('button', { name: 'Join waitlist' }));
     expect(await screen.findByText('2 seats left')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Book', exact: true })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Book' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Join waitlist' })).toBeNull();
     expect(backend.requestsTo('/api/events/12/book')).toHaveLength(0);
   });
@@ -100,7 +100,7 @@ describe('the sold-out waitlist', () => {
     expect(available.getByText('2 seats left')).toBeInTheDocument();
     await user.click(available.getByRole('link', { name: 'Book tickets' }));
     expect(backend.requestsTo('/api/events/12/book')).toHaveLength(0);
-    await user.click(await screen.findByRole('button', { name: 'Book', exact: true }));
+    await user.click(await screen.findByRole('button', { name: 'Book' }));
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: 'Confirm booking' }));
     expect(await dialog.findByText(/Booked 1 ticket/)).toBeInTheDocument();

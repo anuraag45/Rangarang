@@ -11,6 +11,10 @@ export interface EventSummary {
   seatsAvailable: number;
 }
 
+export interface WaitlistEntry extends EventSummary {
+  joinedAt: string;
+}
+
 /** The protected single-event response. Optional details are null for older events. */
 export interface EventDetails extends EventSummary {
   description: string | null;
