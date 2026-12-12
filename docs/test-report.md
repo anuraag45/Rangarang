@@ -57,6 +57,14 @@ A separate Chromium run at `19eec09` used the real API on `etb_dev` at 1280×900
 
 Cleanup removed the disposable booking, event and two accounts. Follow-up queries confirmed zero remaining fixture rows.
 
+## Live deployment verification
+
+[Rangarang](https://rangarangg.vercel.app) serves the frontend on Vercel. The frontend calls the API on Render, which uses PostgreSQL.
+
+The project author manually verified booking, cancellation, restoration of seat inventory after cancellation, and admin event management on the live deployment. These checks are separate from the 202 automated tests and the local PostgreSQL browser runs above.
+
+The public frontend returned HTTP 200 on 12 December 2026. The exact deployed frontend and API Git revisions could not be verified.
+
 ## Separate stub evidence and verification limits
 
 The Step 98.1 Chromium run used a local stub to interrupt HTTP 201 and HTTP 200 response bodies. It checked booking recovery after failed and successful history loads, the acknowledgement step, and cancellation refresh. That evidence is separate from the real PostgreSQL journey above, which used successful HTTP responses. The real journey covered Chromium on Windows at the two listed viewports.
