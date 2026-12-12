@@ -73,6 +73,12 @@ export interface CancelledBooking extends Booking {
   cancelledAt: string;
 }
 
+/** The owner's digital ticket. A cancelled ticket has no QR payload. */
+export type DigitalTicket = Pick<BookingHistoryItem, 'status' | 'tickets' | 'totalPricePaise' | 'event'> & {
+  reference: string;
+  qrPayload: string | null;
+};
+
 /** The account POST /api/auth/register creates. It carries no token. */
 export interface PublicUser {
   id: string;

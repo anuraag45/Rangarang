@@ -254,9 +254,7 @@ export function BookingsPage() {
 const NO_BOOKINGS: BookingHistoryItem[] = [];
 
 /**
- * A digital ticket. Bookings carry no category or event code, so the stub uses the brand's
- * window pattern, seeded by the event: full colour while it can still be used, grey once it's
- * cancelled or the event has started. There is no QR code or barcode: this isn't an admission pass.
+ * Booking history uses the brand's window pattern. The separate ticket view loads the live QR status.
  */
 function BookingCard({ booking, now, transitioning, onCancel }: {
   booking: BookingHistoryItem; now: number; transitioning: boolean; onCancel(): void;
@@ -316,22 +314,27 @@ function BookingCard({ booking, now, transitioning, onCancel }: {
             Cancelled on <time dateTime={booking.cancelledAt}>{formatDateTime(booking.cancelledAt)}</time>
           </p>
         )}
-        {confirmed &&
-          (canCancel(booking, now) ? (
+        {confirmed && started && (
+          <p className="flex items-center gap-2 font-semibold text-ink-600">
+            <Clock aria-hidden="true" className="size-4 shrink-0" />
+            Event started; can&apos;t be cancelled
+          </p>
+        )}
+        <div className="mt-auto flex flex-wrap justify-end gap-2 pt-1">
+          <Link className={`${buttonClass('secondary')} max-sm:flex-1`} to={`/bookings/${encodeURIComponent(booking.id)}/ticket`}>
+            View ticket
+          </Link>
+          {canCancel(booking, now) && (
             <Button
               variant="dangerQuiet"
               data-cancel-booking={booking.id}
               onClick={onCancel}
-              className="mt-auto w-full sm:w-auto sm:self-end"
+              className="max-sm:flex-1"
             >
               Cancel booking
             </Button>
-          ) : (
-            <p className="mt-auto flex items-center gap-2 font-semibold text-ink-600">
-              <Clock aria-hidden="true" className="size-4 shrink-0" />
-              Event started; can&apos;t be cancelled
-            </p>
-          ))}
+          )}
+        </div>
       </div>
     </article>
   );

@@ -3,6 +3,7 @@ import type {
   BookingHistoryItem,
   CancelledBooking,
   Credentials,
+  DigitalTicket,
   EventDetails,
   EventDetailsInput,
   EventSearchQuery,
@@ -142,6 +143,8 @@ export function createApiClient({ token, onUnauthenticated }: ApiClientOptions) 
       }),
     listMyBookings: ({ signal }: RequestOptions = {}) =>
       request<BookingHistoryItem[]>('GET', '/api/bookings/me', { auth: true, signal }),
+    getTicket: (bookingId: string, { signal }: RequestOptions = {}) =>
+      request<DigitalTicket>('GET', `/api/bookings/${encodeURIComponent(bookingId)}/ticket`, { auth: true, signal }),
     createEvent: (event: NewEventInput) =>
       request<EventSummary>('POST', '/api/events', { body: event, auth: true }),
     updateEvent: (eventId: string, details: EventDetailsInput) =>

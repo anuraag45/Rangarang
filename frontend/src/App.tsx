@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { AdminEventsPage } from './admin/AdminEventsPage';
 import { CreateEventPage, EditEventPage } from './admin/EventFormPages';
@@ -10,6 +11,8 @@ import { EventDetailsPage } from './events/EventDetailsPage';
 import { AppLayout } from './layout/AppLayout';
 import { SessionProvider, useSession } from './session/session';
 import { buttonClass } from './ui';
+
+const TicketPage = lazy(() => import('./bookings/TicketPage'));
 
 /** Signed-out visitors go to sign-in. */
 function RequireSession() {
@@ -47,6 +50,9 @@ export function App() {
             <Route path="/events" element={<EventsPage />} />
             <Route path="/events/:id" element={<EventDetailsPage />} />
             <Route path="/bookings" element={<BookingsPage />} />
+            <Route path="/bookings/:id/ticket" element={
+              <Suspense fallback={<p role="status" className="py-8">Loading ticket…</p>}><TicketPage /></Suspense>
+            } />
             <Route path="/admin" element={<RequireAdmin />}>
               <Route path="events" element={<AdminEventsPage />} />
               <Route path="events/new" element={<CreateEventPage />} />

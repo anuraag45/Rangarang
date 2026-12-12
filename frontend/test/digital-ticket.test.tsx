@@ -68,13 +68,13 @@ describe('digital tickets', () => {
       expect(blob?.type).toBe('text/html;charset=utf-8');
       const html = await readBlob(blob!);
       const saved = new DOMParser().parseFromString(html, 'text/html');
-      expect(saved.body).toHaveTextContent(event.name);
-      expect(saved.body).toHaveTextContent('RR-31');
-      expect(saved.body).toHaveTextContent('₹2,999.00');
+      expect(saved.body.textContent).toContain(event.name);
+      expect(saved.body.textContent).toContain('RR-31');
+      expect(saved.body.textContent).toContain('₹2,999.00');
       expect(saved.querySelector('svg[aria-label="Admission QR code"] path')).not.toBeNull();
       expect(saved.querySelector('script, link[rel="stylesheet"]')).toBeNull();
       expect(saved.querySelector('live')).toBeNull();
-      expect(saved.querySelector('meta[http-equiv="Content-Security-Policy"]')).toBeInTheDocument();
+      expect(saved.querySelector('meta[http-equiv="Content-Security-Policy"]')).not.toBeNull();
       await user.click(screen.getByRole('button', { name: 'Print ticket' }));
       expect(print).toHaveBeenCalledOnce();
     } finally {

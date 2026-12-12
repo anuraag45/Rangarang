@@ -97,6 +97,8 @@ The additive migration introduces nullable `bookings.ticket_qr_id`. The first su
 
 The display reference is `RR-<booking id>`. The QR payload has the format `rangarang:ticket:v1:<uuid>` and identifies one booking for its entire ticket quantity. It carries no account, pricing, event or attendee data and cannot authorize any API action. Cancelled tickets return `qrPayload: null`. A downloaded or printed ticket is a snapshot. Future check-in must look up the identifier and verify the current booking status before admitting the group.
 
+In My Bookings, **View ticket** opens `/bookings/:id/ticket`. Confirmed tickets can be printed in the browser or saved as standalone HTML with the QR embedded. The browser generates the QR locally without a network request.
+
 ## Commands
 
 | Command | What it does |
