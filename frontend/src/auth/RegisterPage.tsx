@@ -7,6 +7,7 @@ import { AuthShell } from './AuthShell';
 import type { LoginLocationState } from './LoginPage';
 
 const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_BYTES = 72;
 
 export function RegisterPage() {
   const { api, signedIn, signIn } = useSession();
@@ -21,6 +22,10 @@ export function RegisterPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES) {
+      setError({ message: `Password must be at most ${MAX_PASSWORD_BYTES} bytes in UTF-8.`, emailTaken: false });
+      return;
+    }
     setPending(true);
     setError(null);
     try {
@@ -58,7 +63,7 @@ export function RegisterPage() {
           <Field label="Email" name="email" type="email" autoComplete="email" spellCheck={false} required value={email}
             onChange={(event) => setEmail(event.target.value)} />
           <Field label="Password" name="password" type="password" autoComplete="new-password" required
-            minLength={MIN_PASSWORD_LENGTH} hint={`At least ${MIN_PASSWORD_LENGTH} characters`} value={password}
+            minLength={MIN_PASSWORD_LENGTH} hint={`At least ${MIN_PASSWORD_LENGTH} characters and at most ${MAX_PASSWORD_BYTES} bytes in UTF-8`} value={password}
             onChange={(event) => setPassword(event.target.value)} />
           <Button type="submit" variant="ink" className="min-h-12 text-[17px]">
             {pending ? 'Creating account…' : 'Create account'}

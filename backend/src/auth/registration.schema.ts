@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -17,6 +18,9 @@ export const registrationSchema = z.object(
       .string({ error: 'password is required' })
       .min(MIN_PASSWORD_LENGTH, {
         error: `password must be at least ${MIN_PASSWORD_LENGTH} characters`,
+      })
+      .refine((password) => !bcrypt.truncates(password), {
+        error: 'password must be at most 72 bytes in UTF-8',
       }),
   },
   { error: 'request body must be a JSON object' },

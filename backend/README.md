@@ -64,7 +64,9 @@ try {
 }
 ```
 
-The prompt keeps the password out of shell history and command-line arguments. It must be at least 8 characters. If the email is already registered, the script changes nothing and exits with an error.
+The prompt keeps the password out of shell history and command-line arguments. If the email is already registered, the script changes nothing and exits with an error.
+
+Public registration and admin provisioning require at least 8 characters and at most 72 UTF-8 bytes. Existing bcrypt hashes and sign-in behavior are preserved. For accounts created before this limit, bcrypt only considers the first 72 bytes of a longer password. The stored hash cannot identify which accounts originally supplied a longer password.
 
 ## Run the tests
 
