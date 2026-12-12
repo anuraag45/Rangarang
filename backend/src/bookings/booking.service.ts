@@ -22,6 +22,15 @@ export interface BookingHistoryItem extends BookingRecord {
   event: { name: string; venue: string; startsAt: Date };
 }
 
+export type BookingTicketRecord = Pick<BookingHistoryItem, 'id' | 'tickets' | 'totalPricePaise' | 'status' | 'event'> & {
+  qrId: string | null;
+};
+
+export type DigitalTicket = Omit<BookingTicketRecord, 'id' | 'qrId'> & {
+  reference: string;
+  qrPayload: string | null;
+};
+
 export interface BookingRepository {
   /**
    * Reserves the seats and records the booking in one atomic step. Throws
@@ -30,6 +39,8 @@ export interface BookingRepository {
   create(userId: string, eventId: string, tickets: number): Promise<Booking>;
   /** The user's bookings, confirmed and cancelled, newest first. */
   findByUser(userId: string): Promise<BookingHistoryItem[]>;
+  /** Gets the caller's ticket, issuing its QR identifier on first access when confirmed. */
+  getTicket(userId: string, bookingId: string): Promise<BookingTicketRecord>;
   /**
    * Cancels the user's own booking and returns its seats in one atomic step. Throws
    * BookingNotFoundError, BookingAlreadyCancelledError or EventAlreadyStartedError.
@@ -48,6 +59,16 @@ export class BookingService {
 
   history(userId: string): Promise<BookingHistoryItem[]> {
     return this.bookings.findByUser(userId);
+  }
+
+  async ticket(userId: string, bookingId: string): Promise<DigitalTicket> {
+    const { id, qrId, status, ...details } = await this.bookings.getTicket(userId, bookingId);
+    return {
+      ...details,
+      status,
+      reference: `RR-${id}`,
+      qrPayload: status === 'confirmed' && qrId ? `rangarang:ticket:v1:${qrId}` : null,
+    };
   }
 
   /** Only the user who made a booking may cancel it. */

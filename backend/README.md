@@ -89,6 +89,14 @@ Run `npm run db:migrate` before starting the updated API. The metadata migration
 
 The frontend uses `/events/:id` for shareable links. When serving the built SPA, forward `/api/*` to the API and serve `index.html` for client routes such as `/events/42` so direct visits and reloads reach React Router.
 
+## Digital ticket API
+
+`GET /api/bookings/:id/ticket` requires the booking owner's bearer token. It returns `reference`, `status`, `tickets`, `totalPricePaise` (the original decimal-string total), `event` (`name`, `venue`, `startsAt` in UTC) and `qrPayload`. Other users, including admins, get the same 404 as a missing booking. Ticket responses use `Cache-Control: private, no-store`.
+
+The additive migration introduces nullable `bookings.ticket_qr_id`. The first successful ticket read for a confirmed booking assigns a random UUID v4. A unique index prevents collisions, and subsequent reads keep the same identifier. This supports existing records without a backfill and keeps issuance outside the booking and cancellation transactions.
+
+The display reference is `RR-<booking id>`. The QR payload has the format `rangarang:ticket:v1:<uuid>` and identifies one booking for its entire ticket quantity. It carries no account, pricing, event or attendee data and cannot authorize any API action. Cancelled tickets return `qrPayload: null`. A downloaded or printed ticket is a snapshot. Future check-in must look up the identifier and verify the current booking status before admitting the group.
+
 ## Commands
 
 | Command | What it does |

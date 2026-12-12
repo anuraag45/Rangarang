@@ -22,7 +22,10 @@ export interface RunningServer {
 /** Fails fast with a clear message instead of answering requests with 500s. */
 async function assertSchemaReady(pool: Pool): Promise<void> {
   const { rows } = await pool.query<{ ready: boolean }>(
-    `SELECT to_regclass('public.bookings') IS NOT NULL AND (
+    `SELECT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'bookings' AND column_name = 'ticket_qr_id'
+     ) AND (
        SELECT count(*) = 3 FROM information_schema.columns
        WHERE table_schema = 'public' AND table_name = 'events'
          AND column_name IN ('description', 'ends_at', 'accessibility_info')

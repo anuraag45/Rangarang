@@ -1,4 +1,5 @@
 import type { ClientBase, Pool } from 'pg';
+import { isUniqueViolation } from '../db/postgres.js';
 import { withTransaction } from '../db/transaction.js';
 import { EventNotFoundError } from '../events/event-not-found.error.js';
 import { BookingAlreadyCancelledError } from './booking-already-cancelled.error.js';
@@ -8,6 +9,7 @@ import type {
   BookingHistoryItem,
   BookingRecord,
   BookingRepository,
+  BookingTicketRecord,
 } from './booking.service.js';
 import { EventAlreadyStartedError } from './event-already-started.error.js';
 import { InsufficientSeatsError } from './insufficient-seats.error.js';
@@ -21,6 +23,9 @@ const BOOKING_COLUMNS = `id,
   total_price_paise AS "totalPricePaise",
   status,
   booked_at         AS "bookedAt"`;
+
+const TICKET_QR_CONSTRAINT = 'bookings_ticket_qr_id_key';
+const MAX_ISSUANCE_ATTEMPTS = 3;
 
 /** Stores bookings in PostgreSQL and keeps event seat inventory in step with them. */
 export class PostgresBookingRepository implements BookingRepository {
@@ -99,6 +104,40 @@ export class PostgresBookingRepository implements BookingRepository {
       ...booking,
       event: { name: eventName, venue: eventVenue, startsAt: eventStartsAt },
     }));
+  }
+
+  async getTicket(userId: string, bookingId: string): Promise<BookingTicketRecord> {
+    for (let attempt = 1; attempt <= MAX_ISSUANCE_ATTEMPTS; attempt++) {
+      try {
+        return await withTransaction(this.db, async (tx) => {
+          // A concurrent update rechecks these predicates after taking the row lock.
+          await tx.query(
+            `UPDATE bookings SET ticket_qr_id = pg_catalog.gen_random_uuid()
+             WHERE id = $1 AND user_id = $2 AND status = 'confirmed' AND ticket_qr_id IS NULL`,
+            [bookingId, userId],
+          );
+
+          // A fresh statement sees the committed identifier if another request issued it first.
+          const { rows: [ticket] } = await tx.query<Omit<BookingTicketRecord, 'event'> & {
+            eventName: string; eventVenue: string; eventStartsAt: Date;
+          }>(
+            `SELECT b.id, b.tickets, b.total_price_paise AS "totalPricePaise", b.status,
+                    CASE WHEN b.status = 'confirmed' THEN b.ticket_qr_id END AS "qrId",
+                    e.name AS "eventName", e.venue AS "eventVenue", e.starts_at AS "eventStartsAt"
+             FROM bookings b JOIN events e ON e.id = b.event_id
+             WHERE b.id = $1 AND b.user_id = $2`,
+            [bookingId, userId],
+          );
+          if (!ticket) throw new BookingNotFoundError();
+          const { eventName, eventVenue, eventStartsAt, ...details } = ticket;
+          return { ...details, event: { name: eventName, venue: eventVenue, startsAt: eventStartsAt } };
+        });
+      } catch (error) {
+        if (!isUniqueViolation(error, TICKET_QR_CONSTRAINT)) throw error;
+        // The failed transaction is rolled back before trying a fresh random UUID.
+      }
+    }
+    throw new Error('Could not issue a unique ticket identifier');
   }
 
   cancel(userId: string, bookingId: string): Promise<BookingRecord> {
