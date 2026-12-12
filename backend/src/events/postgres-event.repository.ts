@@ -19,7 +19,7 @@ const BOOKING_EVENT_FOREIGN_KEY = 'bookings_event_id_fkey';
 const EVENT_END_TIME_CONSTRAINT = 'events_end_after_start';
 
 /** The public event fields, named as the API returns them. */
-const EVENT_COLUMNS = `id, code, name, venue, category,
+export const EVENT_COLUMNS = `id, code, name, venue, category,
   starts_at          AS "startsAt",
   ticket_price_paise AS "ticketPricePaise",
   seats_available    AS "seatsAvailable"`;

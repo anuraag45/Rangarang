@@ -6,6 +6,7 @@ import { PostgresUserRepository } from '../../src/auth/postgres-user.repository.
 import { PostgresBookingRepository } from '../../src/bookings/postgres-booking.repository.js';
 import { PostgresCheckInRepository } from '../../src/check-ins/postgres-check-in.repository.js';
 import { PostgresEventRepository } from '../../src/events/postgres-event.repository.js';
+import { PostgresWaitlistRepository } from '../../src/waitlist/postgres-waitlist.repository.js';
 import { TEST_JWT_SECRET } from './test-auth.js';
 
 /**
@@ -21,6 +22,7 @@ export function buildTestApp(client: ClientBase | Pool): Express {
     events: new PostgresEventRepository(client),
     bookings: new PostgresBookingRepository(client),
     checkIns: new PostgresCheckInRepository(client),
+    waitlist: new PostgresWaitlistRepository(client),
     jwtSecret: TEST_JWT_SECRET,
     passwordHasher: FAST_TEST_HASHER,
   });

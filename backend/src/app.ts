@@ -10,12 +10,15 @@ import type { CheckInRepository } from './check-ins/check-in.repository.js';
 import { createCheckInsRouter } from './check-ins/check-ins.routes.js';
 import { EventService, type EventRepository } from './events/event.service.js';
 import { createEventsRouter } from './events/events.routes.js';
+import type { WaitlistRepository } from './waitlist/waitlist.repository.js';
+import { createWaitlistRouter } from './waitlist/waitlist.routes.js';
 
 export interface AppDependencies {
   users: UserRepository;
   events: EventRepository;
   bookings: BookingRepository;
   checkIns: CheckInRepository;
+  waitlist: WaitlistRepository;
   /** Secret used to sign access tokens (HS256). Never log it. */
   jwtSecret: string;
   /** Defaults to bcrypt at its production cost. Tests pass a cheaper one. */
@@ -37,6 +40,7 @@ export function createApp(dependencies: AppDependencies): Express {
   app.use('/api/auth', createAuthRouter(authService));
 
   app.use('/api/events', createEventsRouter(new EventService(dependencies.events), authenticate));
+  app.use('/api/waitlist', createWaitlistRouter(dependencies.waitlist, authenticate));
   app.use('/api', createBookingsRouter(new BookingService(dependencies.bookings), authenticate));
 
   return app;
