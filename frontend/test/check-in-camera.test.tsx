@@ -98,7 +98,7 @@ describe('organizer QR camera', () => {
 
     await user.click(screen.getByRole('button', { name: 'Scan QR code' }));
     await waitFor(() => expect((screen.getByLabelText('Camera preview') as HTMLVideoElement).srcObject).toBe(second.stream));
-    await user.click(screen.getByRole('link', { name: 'Events', exact: true }));
+    await user.click(screen.getByRole('link', { name: 'Events' }));
     expect(await screen.findByRole('heading', { name: 'Upcoming events' })).toBeInTheDocument();
     expect(second.stop).toHaveBeenCalledOnce();
   });

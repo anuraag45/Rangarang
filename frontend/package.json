@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@fontsource-variable/anek-latin": "^5.3.1",
+    "jsqr": "1.4.0",
     "lucide-react": "^1.90.0",
     "qrcode-generator": "2.0.4",
     "react": "^19.3.1",

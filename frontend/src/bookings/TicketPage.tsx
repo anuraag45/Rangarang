@@ -8,14 +8,14 @@ import { formatDateTime, formatPaise } from '../format';
 import { useSession } from '../session/session';
 import { BrandMark, Button, ErrorMessage, linkClass } from '../ui';
 import { ticketsLabel } from './eligibility';
+import { isRangarangTicketQr } from './ticket-payload';
 import ticketStyles from './ticket.css?inline';
 import './ticket.css';
 
-const TICKET_PAYLOAD = /^rangarang:ticket:v1:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const QUIET_ZONE = 4;
 
 function encodeTicketQr(payload: string | null) {
-  if (!payload || !TICKET_PAYLOAD.test(payload)) return null;
+  if (!payload || !isRangarangTicketQr(payload)) return null;
   try {
     const code = qrcode(0, 'M');
     code.addData(payload, 'Byte');

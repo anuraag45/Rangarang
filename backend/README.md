@@ -108,7 +108,9 @@ Both requests require a signed-in admin and return private, non-cacheable respon
 | `POST /api/admin/check-ins/lookup` | `{ "identifier": "RR-42" }` or a Rangarang QR payload | `200` with booking reference, event, ticket quantity, live booking status and attendance if recorded |
 | `POST /api/admin/check-ins` | `{ "reference": "RR-42" }` | `201` with `checked_in`, or `409` with `already_checked_in` or `cancelled` and the live ticket details |
 
-Both requests return `400` for malformed identifiers and `404` for unknown tickets. Attendance lives in `booking_check_ins`, with one row per booking. The server records the entire booking quantity, the database timestamp and the admin from the access token. Confirmation locks the booking before checking its status, matching cancellation's lock order. A later owner cancellation follows the existing rules and keeps the attendance record visible to admins.
+Both requests return `400` for malformed identifiers and `404` for unknown tickets. Each row in `booking_check_ins` admits the full booking quantity and records the database timestamp and the admin from the access token. Confirmation locks the booking before checking its status, matching cancellation's lock order. A later owner cancellation follows the existing rules and keeps the attendance record visible to admins.
+
+Admins can open `/admin/check-in` from the navigation. **Scan QR code** uses the device camera on HTTPS or localhost and decodes frames in the browser. The scanner sends only the decoded Rangarang identifier to the lookup endpoint. Manual reference lookup is available without camera access. Either method requires a separate **Confirm check-in** action.
 
 ## Commands
 

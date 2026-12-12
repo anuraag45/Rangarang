@@ -1,10 +1,13 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { ScanLine } from 'lucide-react';
+import { lazy, Suspense, useCallback, useRef, useState, type FormEvent } from 'react';
 import { isOutcomeUnknown, messageFor } from '../api/client';
 import type { CheckInTicket } from '../api/types';
 import { ticketsLabel } from '../bookings/eligibility';
 import { formatDateTime } from '../format';
 import { useSession } from '../session/session';
 import { Button, ErrorMessage, Field, StatusMessage } from '../ui';
+
+const CheckInScanner = lazy(() => import('./CheckInScanner'));
 
 interface TicketView {
   ticket: CheckInTicket;
@@ -17,9 +20,10 @@ export function CheckInPage() {
   const [view, setView] = useState<TicketView | null>(null);
   const [busy, setBusy] = useState<'lookup' | 'confirm' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const inFlight = useRef(false);
 
-  async function lookup(identifier: string) {
+  const lookup = useCallback(async (identifier: string) => {
     const value = identifier.trim();
     if (!value || inFlight.current) return;
     inFlight.current = true;
@@ -36,12 +40,18 @@ export function CheckInPage() {
       inFlight.current = false;
       setBusy(null);
     }
-  }
+  }, [api]);
 
   function submit(form: FormEvent) {
     form.preventDefault();
+    setScannerOpen(false);
     void lookup(reference);
   }
+
+  const scanned = useCallback((identifier: string) => {
+    setScannerOpen(false);
+    void lookup(identifier);
+  }, [lookup]);
 
   const canAdmit = view?.ticket.bookingStatus === 'confirmed' && !view.ticket.attendance;
 
@@ -64,11 +74,11 @@ export function CheckInPage() {
   }
 
   return (
-    <section className="mx-auto flex max-w-[1000px] flex-col gap-5 pt-6 md:gap-7 md:pt-10">
+    <section className="mx-auto flex max-w-[1000px] flex-col gap-4 pt-5 md:gap-7 md:pt-10">
       <h1 className="type-display text-[38px] md:text-[54px]">Organizer check-in</h1>
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,.9fr)_minmax(0,1.2fr)] md:gap-6">
-        <section aria-labelledby="find-check-in" className="min-w-0 rounded-2xl border border-line bg-paper p-5 md:p-6">
-          <h2 id="find-check-in" className="type-title mb-4 text-2xl">Find a ticket</h2>
+        <section aria-labelledby="find-check-in" className="min-w-0 rounded-2xl border border-line bg-paper p-4 md:p-6">
+          <h2 id="find-check-in" className="type-title mb-3 text-2xl md:mb-4">Find a ticket</h2>
           <form onSubmit={submit}>
             <fieldset disabled={busy !== null} className="flex min-w-0 flex-col gap-3">
               <Field label="Booking reference" name="reference" placeholder="RR-12345" value={reference}
@@ -80,6 +90,25 @@ export function CheckInPage() {
               <Button type="submit" variant="ink" className="min-h-12">Look up ticket</Button>
             </fieldset>
           </form>
+          <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3 md:mt-4 md:pt-4">
+            <Button type="button" variant="secondary" className="min-h-12" disabled={busy !== null}
+              aria-expanded={scannerOpen} aria-controls="check-in-scanner" onClick={() => {
+                if (!scannerOpen) {
+                  setView(null);
+                  setError(null);
+                }
+                setScannerOpen(!scannerOpen);
+              }}>
+              <ScanLine aria-hidden="true" className="size-5" /> {scannerOpen ? 'Close scanner' : 'Scan QR code'}
+            </Button>
+            <div id="check-in-scanner" hidden={!scannerOpen}>
+              {scannerOpen && (
+                <Suspense fallback={<p role="status" className="py-2">Opening scanner…</p>}>
+                  <CheckInScanner onScan={scanned} />
+                </Suspense>
+              )}
+            </div>
+          </div>
         </section>
 
         {busy === 'lookup' && <StatusMessage>Looking up ticket…</StatusMessage>}
@@ -101,7 +130,7 @@ function CheckInResultCard({ view: { ticket, admitted }, canAdmit, confirming, o
   const cancelled = ticket.bookingStatus === 'cancelled';
   const outcome = admitted ? 'Successfully checked in' : ticket.attendance ? 'Already checked in' : 'Valid ticket';
   return (
-    <article aria-labelledby="check-in-event" className="flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-paper p-5 [overflow-wrap:anywhere] md:p-6">
+    <article aria-labelledby="check-in-event" className="flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-paper p-4 [overflow-wrap:anywhere] md:gap-4 md:p-6">
       {cancelled ? <ErrorMessage>Cancelled ticket</ErrorMessage> : <StatusMessage tone="success">{outcome}</StatusMessage>}
       <h2 id="check-in-event" className="type-title text-[28px] md:text-[34px]">{ticket.event.name}</h2>
       <dl className="grid grid-cols-2 gap-3">
