@@ -46,16 +46,25 @@ Variables that are already set in the environment take precedence over `.env`, s
 Registration over HTTP only creates regular users. Create an admin with:
 
 ```bash
-ADMIN_PASSWORD='<password>' npm run admin:create -- --name "Asha Rao" --email asha@example.com
+read -rsp 'Admin password: ' ADMIN_PASSWORD
+printf '\n'
+export ADMIN_PASSWORD
+npm run admin:create -- --name "Demo Admin" --email admin@example.test
+unset ADMIN_PASSWORD
 ```
 
 In PowerShell:
 
 ```powershell
-$env:ADMIN_PASSWORD = '<password>'; npm run admin:create -- --name "Asha Rao" --email asha@example.com; Remove-Item env:ADMIN_PASSWORD
+$env:ADMIN_PASSWORD = Read-Host -MaskInput 'Admin password'
+try {
+  npm run admin:create -- --name 'Demo Admin' --email admin@example.test
+} finally {
+  Remove-Item Env:ADMIN_PASSWORD
+}
 ```
 
-The password is read from `ADMIN_PASSWORD`, so it doesn't end up in shell history or process lists. It must be at least 8 characters. If the email is already registered, the script changes nothing and exits with an error.
+The prompt keeps the password out of shell history and command-line arguments. It must be at least 8 characters. If the email is already registered, the script changes nothing and exits with an error.
 
 ## Run the tests
 
