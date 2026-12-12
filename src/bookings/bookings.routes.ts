@@ -75,6 +75,19 @@ export function createBookingsRouter(bookingService: BookingService, authenticat
     res.status(200).json(await bookingService.history(callerIdFrom(res)));
   });
 
+  router.get('/bookings/:id/ticket', authenticate, async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    try {
+      const ticket = await bookingService.ticket(callerIdFrom(res), bookingIdFrom(req.params.id));
+      res.status(200).json(ticket);
+    } catch (error) {
+      // PostgreSQL constraint errors can contain the QR identifier in their details.
+      if (!sendBookingError(res, error)) {
+        res.status(500).json(errorBody('TICKET_UNAVAILABLE', 'Could not load the ticket. Try again.'));
+      }
+    }
+  });
+
   router.post('/bookings/:id/cancel', authenticate, async (req, res) => {
     try {
       const bookingId = bookingIdFrom(req.params.id);

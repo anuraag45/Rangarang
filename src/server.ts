@@ -4,7 +4,9 @@ import type { Pool } from 'pg';
 import { createApp } from './app.js';
 import { PostgresUserRepository } from './auth/postgres-user.repository.js';
 import { PostgresBookingRepository } from './bookings/postgres-booking.repository.js';
+import { PostgresCheckInRepository } from './check-ins/postgres-check-in.repository.js';
 import { PostgresEventRepository } from './events/postgres-event.repository.js';
+import { PostgresWaitlistRepository } from './waitlist/postgres-waitlist.repository.js';
 
 export interface ServerOptions {
   pool: Pool;
@@ -21,9 +23,16 @@ export interface RunningServer {
 
 /** Fails fast with a clear message instead of answering requests with 500s. */
 async function assertSchemaReady(pool: Pool): Promise<void> {
-  // bookings is created by the latest migration, so its presence means the schema is current.
   const { rows } = await pool.query<{ ready: boolean }>(
-    "SELECT to_regclass('public.bookings') IS NOT NULL AS ready",
+    `SELECT to_regclass('public.event_waitlist') IS NOT NULL AND
+       to_regclass('public.booking_check_ins') IS NOT NULL AND EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'bookings' AND column_name = 'ticket_qr_id'
+     ) AND (
+       SELECT count(*) = 3 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'events'
+         AND column_name IN ('description', 'ends_at', 'accessibility_info')
+     ) AS ready`,
   );
   if (!rows[0]?.ready) {
     throw new Error('The database schema is missing or out of date. Run "npm run db:migrate" first.');
@@ -51,6 +60,8 @@ export async function startServer({ pool, port, jwtSecret }: ServerOptions): Pro
     users: new PostgresUserRepository(pool),
     events: new PostgresEventRepository(pool),
     bookings: new PostgresBookingRepository(pool),
+    checkIns: new PostgresCheckInRepository(pool),
+    waitlist: new PostgresWaitlistRepository(pool),
     jwtSecret,
   });
   const server = await listen(app, port);

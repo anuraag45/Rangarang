@@ -1,4 +1,4 @@
-export interface EventInput {
+interface EventFields {
   code: string;
   name: string;
   venue: string;
@@ -8,6 +8,14 @@ export interface EventInput {
   seatsAvailable: number;
 }
 
+interface EventMetadata {
+  description: string | null;
+  endsAt: Date | null;
+  accessibilityInfo: string | null;
+}
+
+export type EventInput = EventFields & Partial<EventMetadata>;
+
 export interface NewEvent extends EventInput {
   capacity: number;
 }
@@ -16,9 +24,11 @@ export interface NewEvent extends EventInput {
 export type EventDetails = Omit<EventInput, 'seatsAvailable'>;
 
 /** The fields of an event that are sent to clients. */
-export interface Event extends EventInput {
+export interface Event extends EventFields {
   id: string;
 }
+
+export interface EventWithDetails extends Event, EventMetadata {}
 
 /** Optional search filters. Every filter that is present must match. */
 export interface EventFilters {
@@ -35,6 +45,8 @@ export interface EventRepository {
   create(event: NewEvent): Promise<Event>;
   /** Events that have not started yet, earliest first. */
   findUpcoming(filters: EventFilters): Promise<Event[]>;
+  /** Throws EventNotFoundError. Includes events that have started. */
+  findById(id: string): Promise<EventWithDetails>;
   /** Throws EventNotFoundError or EventCodeAlreadyExistsError. */
   update(id: string, details: EventDetails): Promise<Event>;
   /** Throws EventNotFoundError or EventHasBookingsError. */
@@ -55,6 +67,10 @@ export class EventService {
   /** Lists upcoming events. Listing passes no filters; search passes the caller's filters. */
   listUpcoming(filters: EventFilters = {}): Promise<Event[]> {
     return this.events.findUpcoming(filters);
+  }
+
+  getDetails(id: string): Promise<EventWithDetails> {
+    return this.events.findById(id);
   }
 
   update(id: string, details: EventDetails): Promise<Event> {

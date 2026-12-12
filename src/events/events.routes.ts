@@ -8,7 +8,8 @@ import { EventCodeAlreadyExistsError } from './event-code-already-exists.error.j
 import { EventHasBookingsError } from './event-has-bookings.error.js';
 import { eventIdFrom } from './event-id.js';
 import { EventNotFoundError } from './event-not-found.error.js';
-import type { EventService } from './event.service.js';
+import type { EventInput, EventService } from './event.service.js';
+import { INVALID_EVENT_END_TIME, InvalidEventEndTimeError } from './invalid-event-end-time.error.js';
 import { SeatCapacityExceededError } from './seat-capacity-exceeded.error.js';
 
 function requiredText(field: string) {
@@ -18,9 +19,20 @@ function requiredText(field: string) {
     .min(1, { error: `${field} must not be blank` });
 }
 
+function optionalMetadataText(field: string, maxLength: number) {
+  return requiredText(field)
+    .max(maxLength, { error: `${field} must be at most ${maxLength} characters` })
+    .refine((value) => !value.includes('\u0000'), { error: `${field} must not contain a null character` })
+    .nullish();
+}
+
+const validEndTime = ({ startsAt, endsAt }: Pick<EventInput, 'startsAt' | 'endsAt'>) =>
+  endsAt == null || endsAt > startsAt;
+
+const endTimeIssue = { error: INVALID_EVENT_END_TIME, path: ['endsAt'] };
 
 /** Shape of a valid event. Unknown fields are stripped; zero price and zero seats are allowed. */
-const eventSchema = z.object(
+const eventFields = z.object(
   {
     code: requiredText('code'),
     name: requiredText('name'),
@@ -34,12 +46,17 @@ const eventSchema = z.object(
       .transform((value) => new Date(value)),
     ticketPricePaise: wholeNumber('ticketPricePaise', 'paise'),
     seatsAvailable: wholeNumber('seatsAvailable', 'seats'),
+    description: optionalMetadataText('description', 5000),
+    endsAt: optionalDateTime('endsAt').nullable(),
+    accessibilityInfo: optionalMetadataText('accessibilityInfo', 1000),
   },
   { error: 'request body must be a JSON object' },
 );
 
-/** An update replaces the descriptive fields; seat fields are stripped like any unknown field. */
-const eventDetailsSchema = eventSchema.omit({ seatsAvailable: true });
+const eventSchema = eventFields.refine(validEndTime, endTimeIssue);
+
+/** Seat fields are stripped, and omitted metadata stays as stored. */
+const eventDetailsSchema = eventFields.omit({ seatsAvailable: true }).refine(validEndTime, endTimeIssue);
 
 const addSeatsSchema = z.object(
   { seats: wholeNumber('seats', 'seats', 1) },
@@ -57,6 +74,8 @@ function sendEventError(res: Response, error: unknown): boolean {
     res.status(409).json(errorBody('SEAT_CAPACITY_EXCEEDED', error.message));
   } else if (error instanceof EventHasBookingsError) {
     res.status(409).json(errorBody('EVENT_HAS_BOOKINGS', error.message));
+  } else if (error instanceof InvalidEventEndTimeError) {
+    res.status(400).json(errorBody('VALIDATION_FAILED', error.message));
   } else {
     return false;
   }
@@ -128,6 +147,14 @@ export function createEventsRouter(eventService: EventService, authenticate: Req
       return;
     }
     res.status(200).json(await eventService.listUpcoming(parsed.data));
+  });
+
+  router.get('/:id', authenticate, async (req, res) => {
+    try {
+      res.status(200).json(await eventService.getDetails(eventIdFrom(req.params.id)));
+    } catch (error) {
+      if (!sendEventError(res, error)) throw error;
+    }
   });
 
   router.post('/', authenticate, requireRole('admin'), async (req, res) => {
