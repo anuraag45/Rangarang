@@ -147,3 +147,17 @@ The Render release commit contains the exact approved backend tree. The service 
 [Live frontend](https://rangarangg.vercel.app/) · [Live backend](https://rangarang-demo-backend.onrender.com/) · [Frontend deployment](https://vercel.com/anuraag45s-projects/rangarang/3xqs3n9wZRWnab8SzDd2669bRtuB)
 
 Submission remains pending the owner-managed root README and conversation exports.
+
+## Final submission verification on 13 December 2026
+
+| Check | Result |
+| --- | --- |
+| Backend tests on the local PostgreSQL 18 test database | 197 passed in 21 files, including 10 committed-data tests |
+| Frontend tests | 104 passed in 16 files |
+| Backend and frontend type checks and production builds | Passed |
+| npm dependency audits | Zero reported advisories for both full dependency trees and both production-only trees |
+| Live Vercel and Render | Frontend and protected deep links returned HTTP 200. The deployed frontend asset matched the local production build. |
+| Demo reviewer account | Login returned HTTP 200 with an administrator role. The admin lookup reached input validation with that token and returned HTTP 401 without it. |
+| Demo database | Render reported the dedicated Rangarang demo PostgreSQL database with seven applied migrations and one matching reviewer administrator account. |
+
+The live checks used read-only requests and made no application data changes. Automated booking and cancellation tests ran against the local test database.
