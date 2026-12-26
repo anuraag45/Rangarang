@@ -1,6 +1,6 @@
 # Event Ticket Booking API
 
-Express and TypeScript REST API backed by PostgreSQL.
+Express and TypeScript REST API backed by PostgreSQL. Run commands at the repository root. This checkout contains the API only. Clients are responsible for rendering and scanning QR codes.
 
 ## Prerequisites
 
@@ -22,7 +22,6 @@ sudo -u postgres createdb --owner=etb etb_test
 ## Start the API from a clean checkout
 
 ```bash
-cd backend
 npm ci
 cp .env.example .env        # then replace every placeholder in .env
 npm run db:migrate          # creates the tables in etb_dev; safe to rerun
@@ -87,17 +86,13 @@ Admin `POST /api/events` and `PUT /api/events/:id` accept the same optional fiel
 
 Run `npm run db:migrate` before starting the updated API. The metadata migration adds nullable columns so existing events keep their original values.
 
-The frontend uses `/events/:id` for shareable links. When serving the built SPA, forward `/api/*` to the API and serve `index.html` for client routes such as `/events/42` so direct visits and reloads reach React Router.
-
 ## Digital ticket API
 
 `GET /api/bookings/:id/ticket` requires the booking owner's bearer token. It returns `reference`, `status`, `tickets`, `totalPricePaise` (the original decimal-string total), `event` (`name`, `venue`, `startsAt` in UTC) and `qrPayload`. Other users, including admins, get the same 404 as a missing booking. Ticket responses use `Cache-Control: private, no-store`.
 
 The additive migration introduces nullable `bookings.ticket_qr_id`. The first successful ticket read for a confirmed booking assigns a random UUID v4. A unique index prevents collisions, and subsequent reads keep the same identifier. This supports existing records without a backfill and keeps issuance outside the booking and cancellation transactions.
 
-The display reference is `RR-<booking id>`. The QR payload has the format `rangarang:ticket:v1:<uuid>` and identifies one booking for its entire ticket quantity. It carries no account, pricing, event or attendee data and cannot authorize any API action. Cancelled tickets return `qrPayload: null`. A downloaded or printed ticket is a snapshot. Future check-in must look up the identifier and verify the current booking status before admitting the group.
-
-In My Bookings, **View ticket** opens `/bookings/:id/ticket`. Confirmed tickets can be printed in the browser or saved as standalone HTML with the QR embedded. The browser generates the QR locally without a network request.
+The display reference is `RR-<booking id>`. The QR payload has the format `rangarang:ticket:v1:<uuid>` and identifies one booking for its entire ticket quantity. It carries no account, pricing, event or attendee data and cannot authorize any API action. Cancelled tickets return `qrPayload: null`. Check-in uses the current database record.
 
 ## Organizer check-in API
 
@@ -109,8 +104,6 @@ Both requests require a signed-in admin and return private, non-cacheable respon
 | `POST /api/admin/check-ins` | `{ "reference": "RR-42" }` | `201` with `checked_in`, or `409` with `already_checked_in` or `cancelled` and the live ticket details |
 
 Both requests return `400` for malformed identifiers and `404` for unknown tickets. Each row in `booking_check_ins` admits the full booking quantity and records the database timestamp and the admin from the access token. Confirmation locks the booking before checking its status, matching cancellation's lock order. A later owner cancellation follows the existing rules and keeps the attendance record visible to admins.
-
-Admins can open `/admin/check-in` from the navigation. **Scan QR code** uses the device camera on HTTPS or localhost and decodes frames in the browser. The scanner sends only the decoded Rangarang identifier to the lookup endpoint. Manual reference lookup is available without camera access. Either method requires a separate **Confirm check-in** action.
 
 ## Commands
 
