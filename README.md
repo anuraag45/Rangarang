@@ -88,12 +88,11 @@ Use Git, Node.js 24.x with npm, and PostgreSQL. The package manifests specify No
 
 ### 1. Get the source
 
-Clone the repository and switch to the product development branch.
+Clone the repository.
 
 ```bash
 git clone https://github.com/anuraag45/event-ticket-booking.git rangarang
 cd rangarang
-git switch product/post-assessment
 ```
 
 ### 2. Create the local databases
@@ -224,7 +223,7 @@ Send JSON with `Content-Type: application/json` for requests with a body. Every 
 
 The original assessment used Red–Green–Refactor. New product development is not bound to that commit sequence; tests should verify the intended behavior. The following counts and commits are historical assessment verification evidence.
 
-During the assessment, A failing test records the intended behaviour before the smallest passing implementation. Refactors are separate when they improve the code with the tests still green. For the waitlist, the backend RED and GREEN commits are `148f973` and `a0f0436`. The frontend RED and GREEN commits are `9944f65` and `b196da9`. AI-assisted commits include co-author trailers.
+During the assessment, a failing test records the intended behaviour before the smallest passing implementation. Refactors are separate when they improve the code with the tests still green. For the waitlist, the backend RED and GREEN commits are `148f973` and `a0f0436`. The frontend RED and GREEN commits are `9944f65` and `b196da9`. AI-assisted commits include co-author trailers.
 
 | Suite | Passing tests |
 | --- | ---: |
