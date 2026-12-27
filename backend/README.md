@@ -117,3 +117,7 @@ Both requests return `400` for malformed identifiers and `404` for unknown ticke
 | `npm test` | Runs both test stages |
 | `npm run typecheck` | Type-checks the source and tests |
 
+
+## Production deployment
+
+Pushes to main in anuraag45/event-ticket-booking trigger Render and Vercel. Render runs the build and startup commands from the repository root with a change into the backend directory. Vercel builds the frontend using vercel.json and forwards /api requests to Render.
