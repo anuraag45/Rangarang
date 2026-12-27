@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build output (backend tsc and frontend Vite)
+dist/
+build/
+*.tsbuildinfo
+
+# Test coverage output
+coverage/
+
+# Environment files hold secrets (JWT secret, database URLs).
+# .env.example is the committed template.
+.env
+.env.*
+!.env.example
+
+# Vite local overrides
+*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+/prompts/
+.vercel/
