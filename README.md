@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Rangarang is an independent full-stack event ticketing product. It originated as an Incubyte assessment, which has concluded. The [product development policy](AGENTS.md) supersedes all assessment-only constraints. The features, architecture, API contracts and business rules documented below describe the current implementation, not permanent product requirements. Attendees need to find upcoming events, see what is available, and manage their own bookings. Administrators need to manage event capacity and verify tickets at the venue.
+Rangarang is an independent full-stack event ticketing product.The features, architecture, API contracts and business rules documented below describe the current implementation, not permanent product requirements. Attendees need to find upcoming events, see what is available, and manage their own bookings. Administrators need to manage event capacity and verify tickets at the venue.
 
 The React application uses a TypeScript REST API backed by PostgreSQL. For each accepted booking, the API reserves seats and records the booking in one transaction. This keeps the displayed inventory and booking records consistent when requests compete for the same seats.
 
