@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Rangarang is a full-stack event ticket booking system for the Incubyte TDD kata. Attendees need to find upcoming events, see what is available, and manage their own bookings. Administrators need to manage event capacity and verify tickets at the venue.
+Rangarang is an independent full-stack event ticketing product. It originated as an Incubyte assessment, which has concluded. The [product development policy](AGENTS.md) supersedes all assessment-only constraints. The features, architecture, API contracts and business rules documented below describe the current implementation, not permanent product requirements. Attendees need to find upcoming events, see what is available, and manage their own bookings. Administrators need to manage event capacity and verify tickets at the venue.
 
 The React application uses a TypeScript REST API backed by PostgreSQL. For each accepted booking, the API reserves seats and records the booking in one transaction. This keeps the displayed inventory and booking records consistent when requests compete for the same seats.
 
@@ -88,10 +88,10 @@ Use Git, Node.js 24.x with npm, and PostgreSQL. The package manifests specify No
 
 ### 1. Get the source
 
-Use the assessment repository URL or the verified Git bundle supplied with the submission.
+Clone the repository.
 
 ```bash
-git clone <repository-url-or-bundle-path> rangarang
+git clone https://github.com/anuraag45/event-ticket-booking.git rangarang
 cd rangarang
 ```
 
@@ -221,7 +221,9 @@ Send JSON with `Content-Type: application/json` for requests with a body. Every 
 
 ## Testing and TDD
 
-The project uses Red–Green–Refactor. A failing test records the intended behaviour before the smallest passing implementation. Refactors are separate when they improve the code with the tests still green. For the waitlist, the backend RED and GREEN commits are `148f973` and `a0f0436`. The frontend RED and GREEN commits are `9944f65` and `b196da9`. AI-assisted commits include co-author trailers.
+The original assessment used Red–Green–Refactor. New product development is not bound to that commit sequence; tests should verify the intended behavior. The following counts and commits are historical assessment verification evidence.
+
+During the assessment, a failing test records the intended behaviour before the smallest passing implementation. Refactors are separate when they improve the code with the tests still green. For the waitlist, the backend RED and GREEN commits are `148f973` and `a0f0436`. The frontend RED and GREEN commits are `9944f65` and `b196da9`. AI-assisted commits include co-author trailers.
 
 | Suite | Passing tests |
 | --- | ---: |
@@ -282,18 +284,13 @@ The 13 December 2026 release aligned both hosts to application source `b196da9`.
 
 Live smoke tests verified HTTPS, API routing, protected deep links, attendee and admin access, booking history, cancelled ticket invalidation, waitlist refresh, and organizer lookup. The live checks left admission unconfirmed and wrote no application records. Full booking, cancellation, QR decoding, and simulated admission were verified separately against isolated PostgreSQL. [Production release evidence](docs/test-report.md#production-release-on-13-december-2026)
 
-### Demo reviewer credentials
+### Demo access
 
-Use this demo administrator account on the [live Rangarang demo](https://rangarangg.vercel.app/). Its privileges apply to event management and organizer check-in in the dedicated demo environment.
-
-- Admin email `rangarang-review-admin@example.invalid`
-- Admin password `88efa84204976fdcb7440aeb580688d4`
-
-The final submission check verified sign-in, the administrator role, protected API access, and the account in the dedicated Render demo database.
+The historical assessment reviewer account is not intended for ongoing product administration. Provision authorized accounts through the documented admin workflow; revoke or rotate old demo credentials before operating the product publicly.
 
 ## Known Limitations / Future Work
 
-- Email confirmations and event update notifications are deferred. Payments and refunds are outside scope.
+- Email confirmations, event update notifications, payments and refunds are not implemented yet and may be developed as product features.
 - The waitlist tracks availability on visit or refresh. It provides no automatic notifications, reservations, priority, or booking guarantees.
 - Camera scanning was tested with controlled fixtures and simulated mobile permission denial. Physical device cameras were outside the verified test coverage. Manual booking reference lookup is available.
 - The admin form requires a future start, but the API accepts a past start on create or update. Discovery excludes those events and the booking endpoint rejects them.
@@ -301,7 +298,7 @@ The final submission check verified sign-in, the administrator role, protected A
 - Existing password hashes retain their original bcrypt behaviour. Newly set registration and admin passwords are limited to 72 UTF-8 bytes.
 - Unhandled Express errors, malformed JSON, and unmatched routes can return default HTML responses. Linting and coverage reporting are unconfigured.
 
-## My AI Usage
+## Historical assessment AI usage
 
 ### Tools Used
 
@@ -334,6 +331,6 @@ I used ChatGPT in Incubyte2 to evaluate proposed enhancements against the assess
 
 The most valuable lesson from this project was understanding the difference between code that works under expected conditions and a system that remains reliable when those conditions change. AI assisted with implementation, but evaluating behaviour, questioning decisions, and validating the solution remained my responsibility.
 
-## AI chat history
+## Historical assessment chat history
 
 The original conversation exports are retained locally and excluded from this repository.
